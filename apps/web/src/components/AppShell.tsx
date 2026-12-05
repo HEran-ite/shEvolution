@@ -8,6 +8,7 @@ const primaryNav = [
   { to: WebRoutes.assistant, label: 'Assistant' },
   { to: WebRoutes.exposure, label: 'Exposure' },
   { to: WebRoutes.evidence, label: 'Evidence' },
+  { to: WebRoutes.scan, label: 'Scan' },
   { to: WebRoutes.sos, label: 'Sync' },
   { to: WebRoutes.settings, label: 'Settings' },
 ];
@@ -17,6 +18,7 @@ const mobileNav = [
   { to: WebRoutes.assistant, label: 'Assistant', icon: '✦' },
   { to: WebRoutes.exposure, label: 'Exposure', icon: '◎' },
   { to: WebRoutes.evidence, label: 'Evidence', icon: '▣' },
+  { to: WebRoutes.scan, label: 'Scan', icon: '⌕' },
   { to: WebRoutes.sos, label: 'Sync', icon: '↻' },
   { to: WebRoutes.settings, label: 'Settings', icon: '⚙' },
 ];
@@ -26,14 +28,26 @@ export function AppShell() {
   const { isAuthenticated, user } = useAuth();
   const onAssistant = pathname.startsWith(WebRoutes.assistant);
   const onExposure = pathname.startsWith(WebRoutes.exposure);
-  const contextual =
-    onAssistant || onExposure
+  const onStopNcii = pathname.startsWith(WebRoutes.stopncii);
+  const contextual = onAssistant
+    ? {
+        title: 'Your AI companion',
+        subtitle: null,
+        status: 'Ready',
+      }
+    : onExposure
       ? {
-          title: onAssistant ? 'Your AI companion' : 'Your Exposure Chain',
-          subtitle: onExposure ? 'See what your public information might reveal.' : null,
-          status: onAssistant ? 'Ready' : 'Private',
+          title: 'Your Exposure Chain',
+          subtitle: 'See what your public information might reveal.',
+          status: 'Private',
         }
-      : null;
+      : onStopNcii
+        ? {
+            title: 'StopNCII Guide',
+            subtitle: 'Protect intimate media using on-device hashing.',
+            status: 'Private',
+          }
+        : null;
 
   return (
     <div className="shell">
@@ -242,7 +256,7 @@ const shellCss = `
   gap: 0.25rem;
 }
 .shell__nav-pill {
-  padding: 0.5rem 0.9rem;
+  padding: 0.45rem 0.75rem;
   border-radius: var(--radius-full);
   text-decoration: none;
   color: var(--color-muted);
@@ -306,21 +320,23 @@ const shellCss = `
   inset-inline: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   background: var(--color-surface-lowest);
   border-top: 1px solid var(--color-outline-variant);
-  padding: 0.4rem 0.25rem calc(0.4rem + env(safe-area-inset-bottom));
+  padding: 0.4rem 0.2rem calc(0.4rem + env(safe-area-inset-bottom));
 }
 .shell__mobile-link {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.15rem;
-  padding: 0.35rem 0.15rem;
+  min-width: 0;
+  padding: 0.35rem 0.1rem;
   text-decoration: none;
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: 0.64rem;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 .shell__mobile-link.is-active {
   color: var(--color-primary);

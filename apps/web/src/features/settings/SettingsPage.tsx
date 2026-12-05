@@ -8,6 +8,7 @@ import {
   updateMyExportConsent,
 } from "./services/profile.service";
 import { AccountSettingsSection } from "./AccountSettingsSection";
+import { SafeWordSettingsSection } from "./SafeWordSettingsSection";
 import styles from "./Settings.module.css";
 
 export function SettingsPage() {
@@ -163,6 +164,9 @@ export function SettingsPage() {
 
       {/* Account information and security */}
       <AccountSettingsSection />
+
+      {/* Safe Word gate between Daily Notes and main app */}
+      <SafeWordSettingsSection />
 
       <section className={styles.privacyBanner}>
         <div className={styles.bannerIcon}>♧</div>

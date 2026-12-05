@@ -5,6 +5,7 @@ export const WebRoutes = {
   exposure: '/exposure',
   evidence: '/evidence',
   scan: '/scan',
+  stopncii: '/stopncii',
   sos: '/sos',
   settings: '/settings',
   settingsExport: '/settings/export',
