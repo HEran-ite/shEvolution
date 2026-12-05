@@ -31,6 +31,8 @@ const enBase = {
     assistant: 'Assistant',
     exposure: 'Exposure',
     evidence: 'Evidence',
+    scan: 'Scan',
+    sync: 'Sync',
     settings: 'Settings',
   },
   shell: {
@@ -68,6 +70,9 @@ const enBase = {
       scanTitle: 'Scan & Report',
       scanBody: 'Get help preparing a takedown for harmful content about you.',
       scanCta: 'Review',
+      stopnciiTitle: 'StopNCII Guide',
+      stopnciiBody: 'Step-by-step help to protect intimate images on stopncii.org.',
+      stopnciiCta: 'Read guide',
     },
   },
   settings: {

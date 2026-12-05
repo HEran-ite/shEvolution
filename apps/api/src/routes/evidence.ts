@@ -15,8 +15,19 @@ import { formatLawContext, retrieveLaw } from "../services/rag/retrieve.js";
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 12 * 1024 * 1024 },
+  /** Align with FE vault limits (audio/video up to 100 MB). */
+  limits: { fileSize: 110 * 1024 * 1024 },
 });
+
+function sendError(
+  res: { status: (n: number) => { json: (b: unknown) => void } },
+  status: number,
+  code: string,
+  message: string,
+  details: unknown = null,
+) {
+  res.status(status).json({ error: { code, message, details } });
+}
 
 /**
  * F2 Court-presentable evidence:
@@ -30,6 +41,17 @@ export function evidenceRouter(llm: LLMProvider): Router {
   /** POST /api/evidence — ciphertext + sha256 + salt/iv (never passphrase) */
   router.post("/evidence", upload.single("ciphertext"), (req, res) => {
     try {
+      const consent = String(req.body?.consent || "").toLowerCase();
+      if (consent !== "true" && consent !== "1" && consent !== "yes") {
+        sendError(
+          res,
+          400,
+          "CONSENT_REQUIRED",
+          "Consent is required before evidence upload",
+        );
+        return;
+      }
+
       const sha256 = String(req.body?.sha256 || "");
       const mime = String(req.body?.mime || "application/octet-stream");
       const sizeBytes = Number(req.body?.sizeBytes || req.file?.size || 0);
@@ -50,7 +72,7 @@ export function evidenceRouter(llm: LLMProvider): Router {
         ciphertextB64 = req.file.buffer.toString("base64");
       }
       if (!ciphertextB64) {
-        res.status(400).json({ error: "ciphertext required" });
+        sendError(res, 400, "VALIDATION", "ciphertext required");
         return;
       }
 
@@ -74,9 +96,12 @@ export function evidenceRouter(llm: LLMProvider): Router {
         custody,
       });
     } catch (err) {
-      res.status(400).json({
-        error: err instanceof Error ? err.message : "upload failed",
-      });
+      sendError(
+        res,
+        400,
+        "VALIDATION",
+        err instanceof Error ? err.message : "upload failed",
+      );
     }
   });
 
@@ -89,7 +114,7 @@ export function evidenceRouter(llm: LLMProvider): Router {
   router.get("/evidence/:id/blob", (req, res) => {
     const item = getEvidence(req.params.id);
     if (!item) {
-      res.status(404).json({ error: "Not found" });
+      sendError(res, 404, "NOT_FOUND", "Evidence item not found");
       return;
     }
     res.json({
@@ -173,9 +198,12 @@ export function evidenceRouter(llm: LLMProvider): Router {
 
       res.json(summary);
     } catch (err) {
-      res.status(500).json({
-        error: err instanceof Error ? err.message : "summary failed",
-      });
+      sendError(
+        res,
+        500,
+        "INTERNAL",
+        err instanceof Error ? err.message : "summary failed",
+      );
     }
   });
 

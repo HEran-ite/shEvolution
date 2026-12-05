@@ -119,27 +119,37 @@ export function addEvidenceItem(input: {
   return { item, custody: entry };
 }
 
+function latestChainHash(evidenceId: string): string | undefined {
+  for (let i = custody.length - 1; i >= 0; i--) {
+    if (custody[i]!.evidenceId === evidenceId) return custody[i]!.entryHash;
+  }
+  return undefined;
+}
+
+/** Metadata only — never returns ciphertext / salt / iv. */
+export function publicEvidenceMeta(item: EvidenceItem) {
+  return {
+    id: item.id,
+    fileName: item.fileName,
+    mime: item.mime,
+    sha256: item.sha256,
+    chainHash: latestChainHash(item.id),
+    deviceTime: item.deviceTime,
+    receivedAt: item.receivedAt,
+    sizeBytes: item.sizeBytes,
+    source: item.source,
+  };
+}
+
 export function listEvidence(userId = "demo-user") {
   return [...items.values()]
     .filter((i) => i.userId === userId)
-    .map(
-      ({
-        ciphertextB64: _c,
-        saltB64: _s,
-        ivB64: _i,
-        ...meta
-      }) => meta,
-    )
+    .map((item) => publicEvidenceMeta(item))
     .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
 }
 
 export function getEvidence(id: string): EvidenceItem | undefined {
   return items.get(id);
-}
-
-export function publicEvidenceMeta(item: EvidenceItem) {
-  const { ciphertextB64: _, ...meta } = item;
-  return meta;
 }
 
 export function listCustody(userId = "demo-user", evidenceId?: string) {

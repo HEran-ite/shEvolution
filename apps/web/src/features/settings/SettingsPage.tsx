@@ -10,6 +10,7 @@ import {
 } from "./services/profile.service";
 import { AccountSettingsSection } from "./AccountSettingsSection";
 import { LanguageSettingsSection } from "./LanguageSettingsSection";
+import { SafeWordSettingsSection } from "./SafeWordSettingsSection";
 import styles from "./Settings.module.css";
 
 export function SettingsPage() {
@@ -169,6 +170,7 @@ export function SettingsPage() {
       ) : (
         <>
           <AccountSettingsSection />
+          <SafeWordSettingsSection />
 
           <section className={styles.privacyBanner}>
             <div className={styles.bannerIcon}>♧</div>

@@ -27,6 +27,8 @@ export const ti: TranslationDict = {
     assistant: 'ሓጋዝትኺ',
     exposure: 'ምግላጽ',
     evidence: 'መርትዖ',
+    scan: 'ስካን',
+    sync: 'ስይንክ',
     settings: 'ቅንብራትኪ',
   },
   shell: {
@@ -64,6 +66,9 @@ export const ti: TranslationDict = {
       scanTitle: 'ስካንን ሪፖርትን',
       scanBody: 'ብዛዕባኺ ንጎዳኢ ትሕዝቶ ምእላይ ሓገዝ ኣዳልዊ።',
       scanCta: 'ግምገሚ',
+      stopnciiTitle: 'StopNCII መምርሒ',
+      stopnciiBody: 'ኣብ stopncii.org ንውልቃዊ ምስልታት ንምክልኻል ደረጃ ብደረጃ ሓገዝ።',
+      stopnciiCta: 'መምርሒ ኣንብብ',
     },
   },
   settings: {

@@ -42,7 +42,7 @@ Citations: `{ instrument, article, url }`
 
 | Method | Path | Body | Response |
 |--------|------|------|----------|
-| POST | `/api/exposure/ingest` | multipart screenshots/ZIP or `{ source }` after OAuth | `{ batchId, expiresAt }` |
+| POST | `/api/exposure/ingest` | multipart ZIP / `{ source: demo\|export }` (url/screenshots → **403** unless `ENABLE_UNVERIFIED_SOURCES`) | `{ batchId, expiresAt }` · batches auto-purge after 24h |
 | POST | `/api/exposure/analyze` | `{ batchId }` | `{ jobId }` |
 | GET | `/api/exposure/chains/:batchId` | — | graph JSON (SRS §3.3) |
 | PATCH | `/api/exposure/inferences/:id` | `{ status: "fixed" \| "dismissed" }` | updated inference + risk |

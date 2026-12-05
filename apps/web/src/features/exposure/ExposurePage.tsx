@@ -1,10 +1,8 @@
 /**
  * Owner: Yordi — FE-8 / FE-9 / FE-10
- * Pin / vision-board Exposure Chain · wired to /api/exposure/*
- * List fallback under 400px. Synthetic Selam data for Demo profile.
+ * Ownership-only Exposure Chain (anti-stalking) · Demo + Social export
  */
 import { useMemo, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import {
   analyzeExposure,
   ingestExposure,
@@ -14,10 +12,15 @@ import {
 } from '../../lib/api';
 import {
   DEMO_NODES,
+  FILTERS,
+  PRIVACY_STEPS,
+  consentLabelFor,
+  visibleSourceOptions,
   type GraphFilter,
   type GraphNode,
   type SourceKind,
 } from './demoData';
+import { ENABLE_UNVERIFIED_SOURCES } from './flags';
 import {
   ClueGlyph,
   IconHub,
@@ -28,89 +31,12 @@ import { chainToNodes, pickDefaultNodeId } from './mapChain';
 import './exposure.css';
 
 export function ExposurePage() {
-  const { t } = useTranslation();
   const [source, setSource] = useState<SourceKind>('demo');
-  const [consent, setConsent] = useState(true);
+  const [consent, setConsent] = useState(false);
   const [mapped, setMapped] = useState(false);
   const [filter, setFilter] = useState<GraphFilter>('all');
   const [selectedId, setSelectedId] = useState('identity');
   const [consentError, setConsentError] = useState<string | null>(null);
-
-  const sourceOptions: Array<{
-    id: SourceKind;
-    title: string;
-    subtitle: string;
-  }> = [
-    {
-      id: 'export',
-      title: t('exposure.sourceExport'),
-      subtitle: t('exposure.sourceExportSub'),
-    },
-    {
-      id: 'screenshots',
-      title: t('exposure.sourceScreenshots'),
-      subtitle: t('exposure.sourceScreenshotsSub'),
-    },
-    {
-      id: 'url',
-      title: t('exposure.sourceUrl'),
-      subtitle: t('exposure.sourceUrlSub'),
-    },
-    {
-      id: 'demo',
-      title: t('exposure.sourceDemo'),
-      subtitle: t('exposure.sourceDemoSub'),
-    },
-  ];
-
-  const filters: Array<{ id: GraphFilter; label: string }> = [
-    { id: 'all', label: t('exposure.filterAll') },
-    { id: 'post', label: t('exposure.filterPosts') },
-    { id: 'location', label: t('exposure.filterLocation') },
-    { id: 'routine', label: t('exposure.filterRoutine') },
-    { id: 'workplace', label: t('exposure.filterWorkplace') },
-  ];
-
-  const privacySteps = [
-    {
-      id: 'location-tags',
-      title: t('exposure.stepLocationTitle'),
-      body: t('exposure.stepLocationBody'),
-      glyph: 'location' as const,
-    },
-    {
-      id: 'profile',
-      title: t('exposure.stepProfileTitle'),
-      body: t('exposure.stepProfileBody'),
-      glyph: 'workplace' as const,
-    },
-    {
-      id: 'old-posts',
-      title: t('exposure.stepOldPostsTitle'),
-      body: t('exposure.stepOldPostsBody'),
-      glyph: 'post' as const,
-    },
-    {
-      id: 'routine',
-      title: t('exposure.stepRoutineTitle'),
-      body: t('exposure.stepRoutineBody'),
-      glyph: 'routine' as const,
-    },
-  ];
-
-  function consentLabelFor(kind: SourceKind): string {
-    switch (kind) {
-      case 'export':
-        return t('exposure.consentExport');
-      case 'screenshots':
-        return t('exposure.consentScreenshots');
-      case 'url':
-        return t('exposure.consentUrl');
-      case 'demo':
-      default:
-        return t('exposure.consentDemo');
-    }
-  }
   const [fixStatus, setFixStatus] = useState<'open' | 'fixed' | 'dismissed'>(
     'open',
   );
@@ -123,7 +49,10 @@ export function ExposurePage() {
   const [statusLine, setStatusLine] = useState<string | null>(null);
   const [postUrl, setPostUrl] = useState('');
   const [files, setFiles] = useState<File[]>([]);
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const sources = useMemo(() => visibleSourceOptions(), []);
 
   const selected = useMemo(
     () => nodes.find((n) => n.id === selectedId) ?? nodes[0],
@@ -131,6 +60,12 @@ export function ExposurePage() {
   );
 
   function onPickSource(next: SourceKind) {
+    if (
+      !ENABLE_UNVERIFIED_SOURCES &&
+      (next === 'url' || next === 'screenshots')
+    ) {
+      return;
+    }
     setSource(next);
     setConsentError(null);
     setFiles([]);
@@ -139,50 +74,62 @@ export function ExposurePage() {
 
   async function onMap() {
     if (!consent) {
-      setConsentError(t('exposure.needConsent'));
+      setConsentError('Please tick the permission box before mapping.');
       return;
     }
 
-    if (source === 'screenshots' && files.length === 0) {
-      setConsentError(t('exposure.needScreenshots'));
-      fileRef.current?.click();
+    if (
+      !ENABLE_UNVERIFIED_SOURCES &&
+      (source === 'url' || source === 'screenshots')
+    ) {
+      setConsentError(
+        'Only your Social export or Demo profile can be analysed.',
+      );
       return;
     }
+
     if (source === 'export' && files.length === 0) {
-      setConsentError(t('exposure.needZip'));
+      setConsentError('Choose your official Download-your-information ZIP first.');
       fileRef.current?.click();
       return;
     }
-    if (source === 'url' && !postUrl.trim()) {
-      setConsentError(t('exposure.needUrl'));
+    if (ENABLE_UNVERIFIED_SOURCES && source === 'screenshots' && files.length === 0) {
+      setConsentError('Choose at least one screenshot.');
+      return;
+    }
+    if (ENABLE_UNVERIFIED_SOURCES && source === 'url' && !postUrl.trim()) {
+      setConsentError('Paste a URL first.');
       return;
     }
 
     setConsentError(null);
     setBusy(true);
-    setStatusLine(t('exposure.preparing'));
+    setStatusLine('Preparing batch…');
     setFixStatus('open');
 
     try {
       const fd = new FormData();
       fd.append('consent', 'true');
       fd.append('source', source);
-      if (source === 'url') fd.append('postUrl', postUrl.trim());
+      if (ENABLE_UNVERIFIED_SOURCES && source === 'url') {
+        fd.append('postUrl', postUrl.trim());
+      }
       if (source === 'demo') {
         fd.append('notes', 'Selam fictional demo profile');
       }
       for (const file of files) {
         if (source === 'export') fd.append('export', file);
-        else fd.append('screenshots', file);
+        else if (ENABLE_UNVERIFIED_SOURCES) fd.append('screenshots', file);
       }
 
-      const { batchId: id } = await ingestExposure(fd);
-      setBatchId(id);
-      setStatusLine(t('exposure.mappingClues'));
-      const { jobId } = await analyzeExposure(id);
+      const ingested = await ingestExposure(fd);
+      setBatchId(ingested.batchId);
+      setExpiresAt(ingested.expiresAt);
+      setStatusLine('Mapping clues…');
+      const { jobId } = await analyzeExposure(ingested.batchId);
       const job = await pollJob(jobId);
       if (job.status === 'failed' || !job.result?.chain) {
-        throw new Error(job.error || t('exposure.analyzeFailed'));
+        throw new Error(job.error || 'Analyze failed');
       }
 
       const nextNodes = chainToNodes(job.result.chain);
@@ -192,29 +139,36 @@ export function ExposurePage() {
       setSelectedId(pickDefaultNodeId(nextNodes.length ? nextNodes : DEMO_NODES));
       setFilter('all');
       setMapped(true);
+      if (job.result.expiresAt) setExpiresAt(job.result.expiresAt);
       setStatusLine(
         job.result.fallback
-          ? t('exposure.demoFallback')
+          ? 'Showing demo chain (model fallback). Auto-deletes in 24h.'
           : source === 'demo'
-            ? t('exposure.selamReady')
-            : t('exposure.chainMapped'),
+            ? 'Fictional demo board ready. Results auto-delete in 24h.'
+            : 'Chain mapped from your export. Results auto-delete in 24h.',
       );
     } catch (err) {
-      // Offline / API down → still show local Selam board so the pitch works
-      setNodes(DEMO_NODES);
-      setSelectedId('identity');
-      setActiveInferenceId(null);
-      setBatchId(null);
-      setMapped(true);
-      setFilter('all');
-      const msg =
-        err instanceof ApiError
-          ? err.message
-          : err instanceof Error
+      // Demo still works offline for the pitch
+      if (source === 'demo') {
+        setNodes(DEMO_NODES);
+        setSelectedId('identity');
+        setActiveInferenceId(null);
+        setBatchId(null);
+        setMapped(true);
+        setFilter('all');
+        setExpiresAt(new Date(Date.now() + 24 * 3600 * 1000).toISOString());
+        setStatusLine('Local demo board (API unreachable).');
+        setConsentError(null);
+      } else {
+        const msg =
+          err instanceof ApiError
             ? err.message
-            : t('exposure.couldNotReachApi');
-      setStatusLine(t('exposure.localDemoBoard', { message: msg }));
-      setConsentError(null);
+            : err instanceof Error
+              ? err.message
+              : 'Could not reach API';
+        setConsentError(msg);
+        setMapped(false);
+      }
     } finally {
       setBusy(false);
     }
@@ -226,7 +180,7 @@ export function ExposurePage() {
     try {
       await patchExposureInference(activeInferenceId, { batchId, status });
     } catch {
-      /* local UI state still updates */
+      /* local UI still updates */
     }
   }
 
@@ -241,51 +195,35 @@ export function ExposurePage() {
   const midNodes = fragmentNodes.slice(1);
   const firstNode = fragmentNodes[0];
 
-  const accept =
-    source === 'export'
-      ? '.zip,application/zip'
-      : 'image/jpeg,image/png,image/webp';
-
   return (
     <section className="exposure" aria-labelledby="exposure-heading">
       <header className="exposure__intro">
         <div>
-          <p className="exposure__tagline">{t('exposure.tagline')}</p>
-          <h1 id="exposure-heading">{t('exposure.heading')}</h1>
+          <p className="exposure__tagline">Gentle awareness, never fear</p>
+          <h1 id="exposure-heading">Small details can tell a bigger story.</h1>
         </div>
         <span className="exposure__chip exposure__chip--privacy">
           <IconShield />
-          {t('exposure.chipPrivacy')}
+          Analyzes only what you select
         </span>
       </header>
 
       <section className="exposure__panel" aria-labelledby="input-heading">
         <div className="exposure__panel-head">
           <div>
-            <h2 id="input-heading">{t('exposure.chooseHeading')}</h2>
-            <p>{t('exposure.chooseBody')}</p>
+            <h2 id="input-heading">Choose what to review</h2>
+            <p>
+              Select a source below. Nothing is processed until you confirm
+              permission.
+            </p>
           </div>
           <div className="exposure__panel-tools">
-            <span className="exposure__tool-chip">
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden
-              >
-                <path d="M4 6h16M7 12h10M10 18h4" strokeLinecap="round" />
-              </svg>
-              {t('exposure.selectInfo')}
-            </span>
-            <span className="exposure__demo-badge">{t('exposure.demoMode')}</span>
+            <span className="exposure__demo-badge">Demo mode</span>
           </div>
         </div>
 
         <div className="exposure__sources" role="list">
-          {sourceOptions.map((opt) => (
+          {sources.map((opt) => (
             <button
               key={opt.id}
               type="button"
@@ -305,30 +243,51 @@ export function ExposurePage() {
           ))}
         </div>
 
-        {(source === 'screenshots' || source === 'export') && (
+        <p className="exposure__owner-note">
+          To protect you, we only analyse your own account data. Only the
+          account owner can download it.
+        </p>
+
+        {source === 'export' && (
           <div className="exposure__upload-row">
             <input
               ref={fileRef}
               type="file"
-              accept={accept}
-              multiple={source === 'screenshots'}
+              accept=".zip,application/zip"
+              onChange={(e) =>
+                setFiles(Array.from(e.target.files ?? []).slice(0, 1))
+              }
+            />
+            <p>
+              {files.length
+                ? `${files[0].name} selected`
+                : 'Upload the ZIP from the platform’s official “Download your information”.'}
+            </p>
+          </div>
+        )}
+
+        {ENABLE_UNVERIFIED_SOURCES && source === 'screenshots' && (
+          <div className="exposure__upload-row">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
               onChange={(e) =>
                 setFiles(Array.from(e.target.files ?? []).slice(0, 30))
               }
             />
             <p>
               {files.length
-                ? t('exposure.filesSelected', { count: files.length })
-                : source === 'export'
-                  ? t('exposure.chooseZip')
-                  : t('exposure.chooseScreenshots')}
+                ? `${files.length} file(s) selected`
+                : 'Choose up to 30 screenshots (JPEG/PNG/WebP).'}
             </p>
           </div>
         )}
 
-        {source === 'url' && (
+        {ENABLE_UNVERIFIED_SOURCES && source === 'url' && (
           <label className="exposure__url-row">
-            <span>{t('exposure.publicUrlLabel')}</span>
+            <span>Public post URL</span>
             <input
               type="url"
               placeholder="https://…"
@@ -354,26 +313,33 @@ export function ExposurePage() {
             type="button"
             className="exposure__run"
             onClick={onMap}
-            disabled={busy}
+            disabled={busy || !consent}
+            aria-disabled={busy || !consent}
           >
             <IconHub />
-            {busy ? t('exposure.mapping') : t('exposure.mapChain')}
+            {busy ? 'Mapping…' : 'Map Exposure Chain'}
           </button>
         </div>
         {consentError ? <p className="exposure__hint">{consentError}</p> : null}
         {statusLine ? <p className="exposure__status">{statusLine}</p> : null}
+        {expiresAt ? (
+          <p className="exposure__status">
+            Results expire {new Date(expiresAt).toLocaleString()} (24h
+            auto-delete).
+          </p>
+        ) : null}
       </section>
 
       {mapped && selected ? (
-        <section className="exposure__stage" aria-label={t('exposure.resultsAria')}>
+        <section className="exposure__stage" aria-label="Exposure results">
           <div className="exposure__graph-card">
             <div className="exposure__toolbar">
               <div
                 className="exposure__filters"
                 role="group"
-                aria-label={t('exposure.filterAria')}
+                aria-label="Filter board pins"
               >
-                {filters.map((f) => (
+                {FILTERS.map((f) => (
                   <button
                     key={f.id}
                     type="button"
@@ -393,17 +359,15 @@ export function ExposurePage() {
                   setFixStatus('open');
                 }}
               >
-                {t('exposure.resetView')}
+                Reset view
               </button>
             </div>
 
             <div className="exposure__board">
               <div className="exposure__board-frame" aria-hidden />
               <div className="exposure__board-head">
-                <h2>{t('exposure.boardHeading')}</h2>
-                <span className="exposure__fictional">
-                  {t('exposure.fictionalBoard')}
-                </span>
+                <h2>Pin any clue — see how patterns connect</h2>
+                <span className="exposure__fictional">Risk patterns only</span>
               </div>
 
               <svg
@@ -484,7 +448,7 @@ export function ExposurePage() {
               </div>
             </div>
 
-            <div className="exposure__list" aria-label={t('exposure.listAria')}>
+            <div className="exposure__list" aria-label="Exposure clues list">
               {nodes.filter(nodeVisible).map((node) => (
                 <button
                   key={node.id}
@@ -508,7 +472,7 @@ export function ExposurePage() {
 
           <aside className="exposure__insight" aria-labelledby="insight-heading">
             <div className="exposure__insight-head">
-              <h2 id="insight-heading">{t('exposure.insightDetail')}</h2>
+              <h2 id="insight-heading">Insight detail</h2>
               <span
                 className={`exposure__risk is-${selected.insight.riskLevel}`}
               >
@@ -517,21 +481,17 @@ export function ExposurePage() {
             </div>
 
             <div className="exposure__block">
-              <span className="exposure__block-label">
-                {t('exposure.inferredLabel')}
-              </span>
+              <span className="exposure__block-label">Risk pattern</span>
               <p>{selected.insight.inferred}</p>
             </div>
 
             <div className="exposure__why">
-              <span>{t('exposure.whyLabel')}</span>
+              <span>Why the connection matters</span>
               <p>{selected.insight.why}</p>
             </div>
 
             <div className="exposure__block exposure__block--fix">
-              <span className="exposure__block-label">
-                {t('exposure.fixLabel')}
-              </span>
+              <span className="exposure__block-label">Suggested improvement</span>
               <p>{selected.insight.fix}</p>
             </div>
 
@@ -542,9 +502,7 @@ export function ExposurePage() {
                 disabled={fixStatus === 'fixed'}
                 onClick={() => markInference('fixed')}
               >
-                {fixStatus === 'fixed'
-                  ? t('exposure.markedDone')
-                  : t('exposure.done')}
+                {fixStatus === 'fixed' ? 'Marked done' : 'Done'}
               </button>
               <button
                 type="button"
@@ -552,23 +510,28 @@ export function ExposurePage() {
                 disabled={fixStatus === 'dismissed'}
                 onClick={() => markInference('dismissed')}
               >
-                {fixStatus === 'dismissed'
-                  ? t('exposure.dismissed')
-                  : t('exposure.notRelevant')}
+                {fixStatus === 'dismissed' ? 'Dismissed' : 'Not relevant'}
               </button>
             </div>
+            {/* No download / export / share / copy — results stay on-device session only */}
           </aside>
         </section>
       ) : (
-        <p className="exposure__empty">{t('exposure.empty')}</p>
+        <p className="exposure__empty">
+          Choose Demo profile or your Social export, tick permission, then Map
+          Exposure Chain.
+        </p>
       )}
 
-      <section aria-labelledby="mitigation-heading">
+      <section
+        className="exposure__mitigation"
+        aria-labelledby="mitigation-heading"
+      >
         <div className="exposure__steps-head">
-          <h2 id="mitigation-heading">{t('exposure.stepsHeading')}</h2>
+          <h2 id="mitigation-heading">Gentle privacy steps</h2>
         </div>
         <div className="exposure__steps">
-          {privacySteps.map((step) => (
+          {PRIVACY_STEPS.map((step) => (
             <details key={step.id} className="exposure__step">
               <summary>
                 <span className="exposure__step-title">

@@ -150,6 +150,7 @@ export type EvidenceMeta = {
   fileName: string;
   mime: string;
   sha256: string;
+  chainHash?: string;
   deviceTime?: string;
   receivedAt: string;
   sizeBytes?: number;
@@ -161,10 +162,12 @@ export function listEvidence() {
 }
 
 export function uploadEvidence(fd: FormData) {
-  return apiFetch<{ id: string; sha256: string; receivedAt: string }>(
-    ApiRoutes.evidence,
-    { method: 'POST', body: fd },
-  );
+  return apiFetch<{
+    id: string;
+    sha256: string;
+    chainHash?: string;
+    receivedAt: string;
+  }>(ApiRoutes.evidence, { method: 'POST', body: fd });
 }
 
 export function getEvidenceBlob(id: string) {
@@ -219,7 +222,7 @@ export type EvidencePackSummary = {
 export function postEvidenceSummary(body: {
   itemIds: string[];
   userNotes?: string;
-  metadata: Array<Record<string, unknown>>;
+  metadata?: Array<Record<string, unknown>>;
 }) {
   return apiFetch<EvidencePackSummary>(ApiRoutes.evidenceSummary, {
     method: 'POST',
@@ -227,16 +230,22 @@ export function postEvidenceSummary(body: {
   });
 }
 
-export function listCustody() {
+export function listCustody(evidenceId?: string) {
+  const q = evidenceId
+    ? `?evidenceId=${encodeURIComponent(evidenceId)}`
+    : '';
   return apiFetch<{
     entries: Array<{
+      id?: string;
+      userId?: string;
       evidenceId: string;
       ts: string;
       action: string;
+      actor?: string;
       prevHash: string;
       entryHash: string;
     }>;
-  }>(ApiRoutes.custody);
+  }>(`${ApiRoutes.custody}${q}`);
 }
 
 export function markEvidenceExported(itemIds: string[]) {
@@ -310,6 +319,7 @@ export type ExposureIngestResponse = {
 
 export type ExposureJobResult = {
   batchId: string;
+  expiresAt?: string;
   chain: {
     fragments: Array<{
       id: string;

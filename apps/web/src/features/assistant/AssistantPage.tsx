@@ -1553,6 +1553,7 @@ export function AssistantPage() {
                   }}
                 />
                 <select
+                  className="assistant__lang"
                   aria-label={t('assistant.languageAria')}
                   value={lang}
                   onChange={(e) => {

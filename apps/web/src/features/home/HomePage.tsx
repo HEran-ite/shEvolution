@@ -33,6 +33,12 @@ export function HomePage() {
       body: t('home.tools.scanBody'),
       cta: t('home.tools.scanCta'),
     },
+    {
+      to: WebRoutes.stopncii,
+      title: t('home.tools.stopnciiTitle'),
+      body: t('home.tools.stopnciiBody'),
+      cta: t('home.tools.stopnciiCta'),
+    },
   ];
 
   return (

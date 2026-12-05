@@ -27,6 +27,8 @@ export const om: TranslationDict = {
     assistant: 'Gargaartuu kee',
     exposure: 'Mul’achuu',
     evidence: 'Ragaa',
+    scan: 'Sakatta’i',
+    sync: 'Walsimsiisi',
     settings: 'Qindaa’ina kee',
   },
   shell: {
@@ -64,6 +66,9 @@ export const om: TranslationDict = {
       scanTitle: 'Sakatta’ii gabaasi',
       scanBody: 'Qabiyyee miidhaa qabu kan si ilaalu haquuf gargaarsa qopheessi.',
       scanCta: 'Ilaali',
+      stopnciiTitle: 'Qajeelfama StopNCII',
+      stopnciiBody: 'Fakkiiwwan dhuunfaa stopncii.org irratti eeguuf gargaarsa tarkaanfii-tarkaanfiin.',
+      stopnciiCta: 'Qajeelfama dubbisi',
     },
   },
   settings: {

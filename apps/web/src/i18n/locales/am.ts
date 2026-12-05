@@ -27,6 +27,8 @@ export const am: TranslationDict = {
     assistant: 'ረዳትሽ',
     exposure: 'ተጋላጭነት',
     evidence: 'ማስረጃ',
+    scan: 'ቅኝት',
+    sync: 'ማመሳሰል',
     settings: 'ቅንብሮችሽ',
   },
   shell: {
@@ -64,6 +66,9 @@ export const am: TranslationDict = {
       scanTitle: 'ቃኝ እና ሪፖርት',
       scanBody: 'ስለ አንቺ ለጎጂ ይዘት ማስወገድ እገዛ አዘጋጂ።',
       scanCta: 'ገምግሚ',
+      stopnciiTitle: 'StopNCII መመሪያ',
+      stopnciiBody: 'በ stopncii.org ላይ የግል ምስሎችን ለመጠበቅ ደረጃ በደረጃ እገዛ።',
+      stopnciiCta: 'መመሪያውን አንብብ',
     },
   },
   settings: {

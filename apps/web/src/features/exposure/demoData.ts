@@ -1,4 +1,6 @@
-/** Synthetic Selam demo graph — FE-8/9/10 · fictional only */
+/** Synthetic Selam demo graph — FE-8/9/10 · risk-pattern wording only */
+
+import { ENABLE_UNVERIFIED_SOURCES } from './flags';
 
 export type SourceKind = 'export' | 'screenshots' | 'url' | 'demo';
 
@@ -21,9 +23,7 @@ export type GraphNode = {
   label: string;
   title: string;
   subtitle: string;
-  /** Vision-board polaroid tilt in degrees */
   tilt: number;
-  /** Pushpin color */
   pin: string;
   tone: 'cream' | 'lavender' | 'mint' | 'blush' | 'violet';
   insight: Insight;
@@ -33,21 +33,25 @@ export const SOURCE_OPTIONS: Array<{
   id: SourceKind;
   title: string;
   subtitle: string;
+  /** When true, only shown if ENABLE_UNVERIFIED_SOURCES */
+  unverified?: boolean;
 }> = [
   {
     id: 'export',
     title: 'Social export',
-    subtitle: 'Upload ZIP archive',
+    subtitle: 'Official Download your information ZIP',
   },
   {
     id: 'screenshots',
     title: 'Screenshots',
     subtitle: 'Select local images',
+    unverified: true,
   },
   {
     id: 'url',
     title: 'Public post URL',
     subtitle: 'Paste a single link',
+    unverified: true,
   },
   {
     id: 'demo',
@@ -55,6 +59,13 @@ export const SOURCE_OPTIONS: Array<{
     subtitle: 'Fictional example',
   },
 ];
+
+/** Cards shown in UI (hides URL/screenshots when flag is off). */
+export function visibleSourceOptions() {
+  return SOURCE_OPTIONS.filter(
+    (o) => !o.unverified || ENABLE_UNVERIFIED_SOURCES,
+  );
+}
 
 export const FILTERS: Array<{ id: GraphFilter; label: string }> = [
   { id: 'all', label: 'All' },
@@ -77,9 +88,10 @@ export const DEMO_NODES: GraphNode[] = [
     insight: {
       risk: 'Low · Demo',
       riskLevel: 'low',
-      inferred: 'A public morning photo shows a café window and cup.',
-      why: 'On its own, a café photo shares very little, unless background reflections or captions add context.',
-      fix: 'Keep captions general and avoid tagging the exact café while you are still there.',
+      inferred:
+        'A public morning photo shows a café setting — on its own this is a limited clue.',
+      why: 'Single venue-style posts share little until combined with other patterns.',
+      fix: 'Keep captions general and avoid posting while you are still at the place.',
       fixType: 'delay_posting',
     },
   },
@@ -87,7 +99,7 @@ export const DEMO_NODES: GraphNode[] = [
     id: 'location',
     category: 'location',
     label: 'Location clue',
-    title: 'Bole street sign',
+    title: 'Street sign in background',
     subtitle: 'Visible in window reflection',
     tilt: 2.8,
     pin: '#6d28d9',
@@ -96,9 +108,9 @@ export const DEMO_NODES: GraphNode[] = [
       risk: 'Moderate · Demo',
       riskLevel: 'medium',
       inferred:
-        'A street sign visible through the window points to a specific Bole intersection.',
-      why: 'Repeated location clues can help someone narrow down neighborhoods you visit.',
-      fix: 'Crop background street signs or blur storefronts before posting publicly.',
+        'A neighbourhood street sign appears in the background of a public photo.',
+      why: 'Repeated area clues can suggest a home or frequent neighbourhood pattern.',
+      fix: 'Crop background signs or blur storefronts before posting publicly.',
       fixType: 'crop',
     },
   },
@@ -115,8 +127,8 @@ export const DEMO_NODES: GraphNode[] = [
       risk: 'Moderate · Demo',
       riskLevel: 'medium',
       inferred:
-        'A staff lanyard in the corner of a photo shows a company color and partial logo.',
-      why: 'Combining workplace clues with commute times can make your routine predictable.',
+        'A staff badge or lanyard in frame can signal a workplace connection.',
+      why: 'Workplace clues plus routine patterns can make movements more predictable.',
       fix: 'Tuck work badges away before taking casual photos.',
       fixType: 'crop',
     },
@@ -125,8 +137,8 @@ export const DEMO_NODES: GraphNode[] = [
     id: 'routine',
     category: 'routine',
     label: 'Daily routine',
-    title: 'Weekdays · 8:15 AM',
-    subtitle: 'Recurring timestamps',
+    title: 'Weekday morning pattern',
+    subtitle: 'Recurring post timing',
     tilt: 4.2,
     pin: '#eaa016',
     tone: 'blush',
@@ -134,9 +146,9 @@ export const DEMO_NODES: GraphNode[] = [
       risk: 'Moderate · Demo',
       riskLevel: 'medium',
       inferred:
-        'Similar posts appear around 8:15 AM on Tuesdays and Thursdays.',
-      why: 'Consistent timestamps can reveal when you are regularly in a certain area.',
-      fix: 'Share routine photos later in the evening or to close friends only.',
+        'Several posts follow a similar weekday morning pattern.',
+      why: 'Consistent posting rhythms can reveal when you are regularly active in an area.',
+      fix: 'Share routine photos later in the day or with close friends only.',
       fixType: 'delay_posting',
     },
   },
@@ -144,7 +156,7 @@ export const DEMO_NODES: GraphNode[] = [
     id: 'identity',
     category: 'identity',
     label: 'Combined insight',
-    title: 'Identity & routine',
+    title: 'Routine & whereabouts',
     subtitle: 'Tap to see why this matters',
     tilt: -1.5,
     pin: '#7c3aed',
@@ -153,9 +165,9 @@ export const DEMO_NODES: GraphNode[] = [
       risk: 'Moderate · Demo',
       riskLevel: 'medium',
       inferred:
-        'Combining a recurring morning café post with a visible street sign and lanyard could suggest your weekday neighborhood and commute window.',
-      why: 'Individual posts often feel harmless, but together they can narrow down where you spend time regularly.',
-      fix: 'Delay posting location photos until after you leave, or crop out street signs and ID badges.',
+        '4 posts reveal a weekday morning routine, a nearby café, and a workplace clue when combined.',
+      why: 'Individual posts often feel harmless, but together they can outline a routine pattern.',
+      fix: 'Delay posting location-style photos until after you leave, or crop street signs and ID badges.',
       fixType: 'restrict_audience',
     },
   },
@@ -170,7 +182,7 @@ export const PRIVACY_STEPS: Array<{
   {
     id: 'location-tags',
     title: 'Review location tags',
-    body: 'Turn off automatic location tagging on social apps and check older posts for neighborhood check-ins.',
+    body: 'Turn off automatic location tagging on social apps and check older posts for neighbourhood check-ins.',
     glyph: 'location',
   },
   {
@@ -193,16 +205,7 @@ export const PRIVACY_STEPS: Array<{
   },
 ];
 
-export function consentLabelFor(source: SourceKind): string {
-  switch (source) {
-    case 'export':
-      return 'I give permission to analyze the selected social export locally on this screen.';
-    case 'screenshots':
-      return 'I give permission to analyze the selected screenshots locally on this screen.';
-    case 'url':
-      return 'I give permission to analyze the public post URL locally on this screen.';
-    case 'demo':
-    default:
-      return 'I give permission to analyze the selected demo profile locally on this screen.';
-  }
+/** Analysis leaves the browser for export (Gemini); demo is synthetic on server. */
+export function consentLabelFor(_source: SourceKind): string {
+  return "I give permission to analyse my selected data. It's processed securely and deleted automatically after 24 hours.";
 }
