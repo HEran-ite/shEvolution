@@ -1,7 +1,8 @@
 -- FE-11 / BE-V1 — Evidence vault: metadata in Postgres, ciphertext in private Storage.
 -- Passphrase and plaintext never stored. See docs/DATABASE.md.
 
-create extension if not exists "pgcrypto";
+-- Supabase installs extensions in schema `extensions` (not public).
+create extension if not exists "pgcrypto" with schema extensions;
 
 -- ---------------------------------------------------------------------------
 -- evidence_items (metadata + storage path only)
@@ -74,7 +75,7 @@ create or replace function public.append_custody_entry(
 returns public.custody_log
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   v_prev text := '';
@@ -105,8 +106,12 @@ begin
   end if;
 
   v_ts_iso := to_char(v_ts at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"');
+  -- Qualify digest: on Supabase pgcrypto lives in `extensions`
   v_entry := encode(
-    digest(convert_to(v_prev || '|' || p_evidence_sha256 || '|' || p_action || '|' || v_ts_iso, 'UTF8'), 'sha256'),
+    extensions.digest(
+      convert_to(v_prev || '|' || p_evidence_sha256 || '|' || p_action || '|' || v_ts_iso, 'UTF8'),
+      'sha256'::text
+    ),
     'hex'
   );
 
@@ -133,7 +138,7 @@ returns table (
 )
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   r record;
@@ -168,7 +173,10 @@ begin
     end if;
 
     v_expected := encode(
-      digest(convert_to(v_prev || '|' || v_expected || '|' || r.action || '|' || v_ts_iso, 'UTF8'), 'sha256'),
+      extensions.digest(
+        convert_to(v_prev || '|' || v_expected || '|' || r.action || '|' || v_ts_iso, 'UTF8'),
+        'sha256'::text
+      ),
       'hex'
     );
 
