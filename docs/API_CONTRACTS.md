@@ -46,12 +46,15 @@ Citations: `{ instrument, article, url }`
 
 | Method | Path | Body | Response |
 |--------|------|------|----------|
-| POST | `/api/evidence` | multipart ciphertext + `{ sha256, deviceTime, mime, source }` | `{ id, sha256, chainHash, receivedAt }` |
-| GET | `/api/evidence` | — | metadata list |
-| GET | `/api/evidence/:id/blob` | — | signed URL (60s) to ciphertext |
-| GET | `/api/custody` | — | custody log |
+| POST | `/api/evidence` | multipart `ciphertext` plus `{ consent: "true", sha256, deviceTime, mime, source, fileName, sizeBytes, salt, iv }` | `{ id, sha256, chainHash, receivedAt }` |
+| GET | `/api/evidence` | — | `{ items: EvidenceMetadata[] }`; metadata only |
+| GET | `/api/evidence/:id/blob` | — | `{ id, sha256, mime, fileName, sizeBytes, deviceTime?, receivedAt, salt, iv, signedUrl?, ciphertextB64?, expiresAt? }`; ciphertext via signed URL (60s) when Storage is wired, or blob fields for local demo |
+| GET | `/api/custody` | optional `?evidenceId=` | `{ entries: CustodyEntry[] }` |
 | GET | `/api/custody/verify` | — | `{ valid, brokenAt? }` |
-| POST | `/api/evidence/summary` | `{ itemIds[], userNotes, metadata? }` | court-oriented pack JSON: `document_title`, `purpose`, `methodology`, `factual_narrative` (+ `incident_summary` alias), `chronology[]`, `conduct_labels[]`, `exhibit_schedule[]` (EX-00N, sha256, times), `integrity_statement`, `authentication_notes` (Proc. 958/2016 Arts. 33–34 when retrieved), `applicable_provisions[]` (`instrument`,`article`,`relevance`), `limitations`, `disclaimer` |
+| POST | `/api/evidence/exported` | `{ itemIds[] }` | `{ entries: CustodyEntry[] }` |
+| POST | `/api/evidence/summary` | `{ itemIds[], userNotes?, metadata? }` | court-oriented pack JSON: `document_title`, `purpose`, `methodology`, `factual_narrative` (+ `incident_summary` alias), `chronology[]`, `conduct_labels[]`, `exhibit_schedule[]` (EX-00N, sha256, times), `integrity_statement`, `authentication_notes` (Proc. 958/2016 Arts. 33–34 when retrieved), `applicable_provisions[]` (`instrument`,`article`,`relevance`), `limitations`, `disclaimer` |
+
+All evidence and custody routes require a verified Supabase JWT when Auth is enabled. The API derives `user_id` from that JWT and never accepts it from request data. The summary request contains selected item IDs and user-approved notes (plus optional client metadata for the demo pack). Passphrases and plaintext evidence are not accepted on upload/summary.
 
 ## Media / takedown
 
