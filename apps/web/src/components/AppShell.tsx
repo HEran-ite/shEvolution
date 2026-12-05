@@ -8,8 +8,8 @@ import {
   NavIconEvidence,
   NavIconExposure,
   NavIconHome,
-  NavIconScan,
   NavIconSettings,
+  NavIconStopNcii,
   NavIconSync,
 } from './NavIcons';
 
@@ -32,7 +32,7 @@ export function AppShell() {
     { to: WebRoutes.assistant, label: t('nav.assistant'), Icon: NavIconAssistant },
     { to: WebRoutes.exposure, label: t('nav.exposure'), Icon: NavIconExposure },
     { to: WebRoutes.evidence, label: t('nav.evidence'), Icon: NavIconEvidence },
-    { to: WebRoutes.stopncii, label: t('nav.stopncii'), Icon: NavIconScan },
+    { to: WebRoutes.stopncii, label: t('nav.stopncii'), Icon: NavIconStopNcii },
     { to: WebRoutes.sos, label: t('nav.sync'), Icon: NavIconSync },
     { to: WebRoutes.settings, label: t('nav.settings'), Icon: NavIconSettings },
   ];

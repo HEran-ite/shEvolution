@@ -118,9 +118,8 @@ export function StopNciiPage() {
           </li>
           <li>
             <strong>Outside participating platforms:</strong> StopNCII cannot remove
-            copies on non-participating sites or search results. Use{' '}
-            <strong>Scan &amp; Report</strong> for platform forms and Google Search NCII
-            removal links.
+            copies on non-participating sites or search results. Report already-live
+            posts directly on that platform or through Google Search NCII removal.
           </li>
           <li>
             <strong>Before reporting:</strong> Consider encrypting screenshots, URLs, and
@@ -130,9 +129,6 @@ export function StopNciiPage() {
         </ul>
 
         <div className={styles.inlineLinks}>
-          <Link to={WebRoutes.scan} className={styles.secondaryLink}>
-            Go to Scan &amp; Report
-          </Link>
           <Link to={WebRoutes.evidence} className={styles.secondaryLink}>
             Open Evidence Vault
           </Link>
