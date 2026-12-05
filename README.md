@@ -56,11 +56,11 @@ Demo assistant UI (static): http://localhost:8787/ and http://localhost:8787/ass
 
 ### Deploy note (Vercel + Render)
 
-- **Vercel** hosts the web app only (no Express).
-- **Render** hosts the API. In Vercel → Settings → Environment Variables set:
-  - `VITE_API_BASE` = `https://<your-render-service>.onrender.com/api`
+- **Vercel** hosts the web app + a small `/api` Edge proxy.
+- **Render** hosts Express. In Vercel → Environment Variables set:
+  - `API_PROXY_TARGET` = `https://<your-render-service>.onrender.com` (no `/api`)
   - `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` as needed  
-  Then **redeploy** (Vite bakes env in at build time).
+  Then **redeploy**.
 - On Render set `WEB_ORIGIN` to your Vercel URL and keep `GEMINI_API_KEY` set. Health check: `/api/health`.
 
 ## Story spine (demo)
