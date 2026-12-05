@@ -12,7 +12,6 @@ import { EvidenceDetailPage } from './features/evidence/EvidenceDetailPage';
 import { EvidenceHistoryPage } from './features/evidence/EvidenceHistoryPage';
 import { EvidenceIndexPage } from './features/evidence/EvidenceIndexPage';
 import { EvidencePackPage } from './features/evidence/EvidencePackPage';
-import { ScanPage } from './features/scan/ScanPage';
 import { StopNciiPage } from './features/scan/StopNciiPage';
 import { SosPage } from './features/sos/SosPage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -55,7 +54,6 @@ export function App() {
             <Route path=":id/history" element={<EvidenceHistoryPage />} />
             <Route path=":id" element={<EvidenceDetailPage />} />
           </Route>
-          <Route path={WebRoutes.scan} element={<ScanPage />} />
           <Route path={WebRoutes.stopncii} element={<StopNciiPage />} />
           <Route path={WebRoutes.sos} element={<SosPage />} />
           <Route path={WebRoutes.settings} element={<SettingsPage />} />

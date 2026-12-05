@@ -1,7 +1,7 @@
 # F3 — Threat Detection & Takedown
 
-**Owners:** shared (coordinate Zeni evidence item → scan UI)  
-**Route:** `/scan` · **StopNCII guide route:** `/stopncii`  
+**Owners:** shared (coordinate Zeni evidence item → StopNCII / takedown UI)  
+**Route:** `/stopncii` (StopNCII Guide UI; `/api/media/scan` & `/api/takedown/:evidenceId` on API)  
 **SRS:** FE-13 · media/takedown APIs · AI §4
 
 ## Selam story — Stage 3

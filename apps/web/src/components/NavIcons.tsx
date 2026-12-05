@@ -127,11 +127,19 @@ export function NavIconEvidence({ className, filled }: IconProps) {
   );
 }
 
-export function NavIconScan({ className, filled }: IconProps) {
+export function NavIconStopNcii({ className, filled }: IconProps) {
   if (filled) {
     return (
       <svg {...svgProps} className={className} fill="currentColor">
-        <path d="M10.5 3.8a6.7 6.7 0 1 0 4.2 11.9l4.1 4.1a1.1 1.1 0 0 0 1.56-1.56l-4.1-4.1A6.7 6.7 0 0 0 10.5 3.8zm0 2.2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z" />
+        <path d="M12 2.9 4.8 5.9v5.6c0 4.65 3.1 8.85 7.2 10.1 4.1-1.25 7.2-5.45 7.2-10.1V5.9L12 2.9z" />
+        <path
+          d="m9.2 12.1 1.95 1.95 3.7-3.8"
+          fill="none"
+          stroke="#fff"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
     );
   }
@@ -145,8 +153,8 @@ export function NavIconScan({ className, filled }: IconProps) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <circle cx="10.75" cy="10.75" r="6.25" />
-      <path d="m15.3 15.3 4.4 4.4" />
+      <path d="M12 3.2 5 6.1v5.4c0 4.4 2.95 8.35 7 9.55 4.05-1.2 7-5.15 7-9.55V6.1L12 3.2z" />
+      <path d="m9.3 12 1.9 1.9 3.6-3.7" />
     </svg>
   );
 }
