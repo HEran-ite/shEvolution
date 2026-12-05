@@ -123,23 +123,58 @@ export const gmailAlertsSchema = {
   required: ["alerts"],
 } as const;
 
+/** P4 / FE-12 — court-oriented pack summary (metadata + approved notes only). */
 export const evidenceSummarySchema = {
   type: "object",
   properties: {
+    document_title: { type: "string" },
+    purpose: { type: "string" },
+    methodology: { type: "string" },
+    /** Neutral factual account only — no guilt conclusions. Also used as cover blurb. */
+    factual_narrative: { type: "string" },
+    /** @deprecated alias kept for older clients; mirror factual_narrative */
     incident_summary: { type: "string" },
-    timeline: {
+    chronology: {
       type: "array",
       items: {
         type: "object",
         properties: {
-          date: { type: "string" },
-          event: { type: "string" },
-          item_ids: { type: "array", items: { type: "string" } },
+          when_utc: { type: "string" },
+          what_observed: { type: "string" },
+          exhibit_ids: { type: "array", items: { type: "string" } },
         },
-        required: ["date", "event", "item_ids"],
+        required: ["when_utc", "what_observed", "exhibit_ids"],
       },
     },
-    categories: { type: "array", items: { type: "string" } },
+    /** Neutral labels only, e.g. "alleged intimidation", never verdicts */
+    conduct_labels: { type: "array", items: { type: "string" } },
+    exhibit_schedule: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          exhibit_id: { type: "string" },
+          item_id: { type: "string" },
+          file_name: { type: "string" },
+          mime_type: { type: "string" },
+          device_time_utc: { type: "string" },
+          received_at_utc: { type: "string" },
+          sha256: { type: "string" },
+          source: { type: "string" },
+          neutral_description: { type: "string" },
+        },
+        required: [
+          "exhibit_id",
+          "item_id",
+          "file_name",
+          "mime_type",
+          "sha256",
+          "neutral_description",
+        ],
+      },
+    },
+    integrity_statement: { type: "string" },
+    authentication_notes: { type: "string" },
     applicable_provisions: {
       type: "array",
       items: {
@@ -147,28 +182,28 @@ export const evidenceSummarySchema = {
         properties: {
           instrument: { type: "string" },
           article: { type: "string" },
+          relevance: { type: "string" },
         },
-        required: ["instrument", "article"],
+        required: ["instrument", "article", "relevance"],
       },
     },
-    index: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          item_id: { type: "string" },
-          description: { type: "string" },
-        },
-        required: ["item_id", "description"],
-      },
-    },
+    limitations: { type: "string" },
+    disclaimer: { type: "string" },
   },
   required: [
+    "document_title",
+    "purpose",
+    "methodology",
+    "factual_narrative",
     "incident_summary",
-    "timeline",
-    "categories",
+    "chronology",
+    "conduct_labels",
+    "exhibit_schedule",
+    "integrity_statement",
+    "authentication_notes",
     "applicable_provisions",
-    "index",
+    "limitations",
+    "disclaimer",
   ],
 } as const;
 

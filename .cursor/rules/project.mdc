@@ -9,7 +9,7 @@ Privacy-first safety companion. Public name is **Daily Notes**. Read `AGENTS.md`
 
 ## Stack lock
 
-React+Vite+TS · Express · Supabase · Gemini via `LLMProvider` · pg-boss · mobile-first PWA
+React+Vite+TS · Express · Node 22 · Supabase · Gemini via `LLMProvider` · pg-boss · mobile-first PWA
 
 ## Hard rules
 

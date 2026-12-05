@@ -33,7 +33,7 @@ You are building **Daily Notes** (internal: Biruh-Enat): a privacy-first safety 
 | Layer | Technology |
 |-------|------------|
 | Web | React + Vite + TypeScript + react-router + react-i18next + PWA |
-| API | Node.js 20 + Express |
+| API | Node.js 22 + Express |
 | Data | Supabase Postgres + Auth + Storage + RLS |
 | Jobs | pg-boss on Supabase Postgres (not Redis for demo) |
 | AI | `LLMProvider` adapter — Gemini primary, OpenAI moderation secondary |

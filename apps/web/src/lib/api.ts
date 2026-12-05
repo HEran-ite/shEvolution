@@ -137,16 +137,47 @@ export function getEvidenceBlob(id: string) {
   }>(ApiRoutes.evidenceBlob(id));
 }
 
+export type EvidencePackSummary = {
+  document_title?: string;
+  purpose?: string;
+  methodology?: string;
+  factual_narrative?: string;
+  incident_summary?: string;
+  chronology?: Array<{
+    when_utc?: string;
+    what_observed?: string;
+    exhibit_ids?: string[];
+  }>;
+  conduct_labels?: string[];
+  exhibit_schedule?: Array<{
+    exhibit_id?: string;
+    item_id?: string;
+    file_name?: string;
+    mime_type?: string;
+    device_time_utc?: string;
+    received_at_utc?: string;
+    sha256?: string;
+    source?: string;
+    neutral_description?: string;
+  }>;
+  integrity_statement?: string;
+  authentication_notes?: string;
+  applicable_provisions?: Array<{
+    instrument?: string;
+    article?: string;
+    relevance?: string;
+  }>;
+  limitations?: string;
+  disclaimer?: string;
+  error?: string;
+};
+
 export function postEvidenceSummary(body: {
   itemIds: string[];
   userNotes?: string;
   metadata: Array<Record<string, unknown>>;
 }) {
-  return apiFetch<{
-    incident_summary?: string;
-    applicable_provisions?: Array<{ instrument?: string; article?: string }>;
-    error?: string;
-  }>(ApiRoutes.evidenceSummary, {
+  return apiFetch<EvidencePackSummary>(ApiRoutes.evidenceSummary, {
     method: 'POST',
     body: JSON.stringify(body),
   });
