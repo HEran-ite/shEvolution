@@ -158,7 +158,12 @@ export type EvidenceMeta = {
 };
 
 export function listEvidence() {
-  return apiFetch<{ items: EvidenceMeta[] }>(ApiRoutes.evidence);
+  return apiFetch<{
+    items: EvidenceMeta[];
+    persistence?: 'supabase' | 'memory';
+    persistenceReason?: 'supabase' | 'anonymous' | 'no_service_role';
+    signedIn?: boolean;
+  }>(ApiRoutes.evidence);
 }
 
 export function uploadEvidence(fd: FormData) {
@@ -167,21 +172,54 @@ export function uploadEvidence(fd: FormData) {
     sha256: string;
     chainHash?: string;
     receivedAt: string;
+    persistence?: 'supabase' | 'memory';
   }>(ApiRoutes.evidence, { method: 'POST', body: fd });
 }
 
-export function getEvidenceBlob(id: string) {
-  return apiFetch<{
-    id: string;
-    sha256: string;
-    mime: string;
-    fileName: string;
-    deviceTime?: string;
-    receivedAt: string;
-    salt: string;
-    iv: string;
-    ciphertextB64: string;
-  }>(ApiRoutes.evidenceBlob(id));
+export type EvidenceBlobPayload = {
+  id: string;
+  sha256: string;
+  mime: string;
+  fileName: string;
+  deviceTime?: string;
+  receivedAt: string;
+  salt: string;
+  iv: string;
+  /** Local/memory demo returns base64 inline. */
+  ciphertextB64?: string;
+  /** Durable vault: short-lived Storage URL (fetch → Blob for decrypt). */
+  signedUrl?: string;
+  expiresAt?: string;
+  ciphertextBlob?: Blob;
+};
+
+/** Load encrypted blob for local decrypt (FE-11). Never sends a passphrase. */
+export async function getEvidenceBlob(id: string): Promise<EvidenceBlobPayload> {
+  const meta = await apiFetch<EvidenceBlobPayload>(ApiRoutes.evidenceBlob(id));
+  if (meta.ciphertextB64) return meta;
+  if (meta.signedUrl) {
+    const res = await fetch(meta.signedUrl);
+    if (!res.ok) {
+      throw new ApiError(res.status, {
+        code: 'STORAGE',
+        message: 'Could not download the encrypted file from storage.',
+        details: null,
+      });
+    }
+    const ciphertextBlob = await res.blob();
+    return { ...meta, ciphertextBlob };
+  }
+  throw new ApiError(502, {
+    code: 'STORAGE',
+    message: 'Evidence blob response had neither ciphertext nor a signed URL.',
+    details: null,
+  });
+}
+
+export function deleteEvidence(id: string) {
+  return apiFetch<{ id: string; custody?: unknown }>(ApiRoutes.evidenceItem(id), {
+    method: 'DELETE',
+  });
 }
 
 export type EvidencePackSummary = {

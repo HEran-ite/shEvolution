@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { WebRoutes } from '@biruh-enat/shared';
 import { lockSafeWordGate } from '../lib/safe-word-gate';
+import { clearVaultPassphrase } from '../lib/vault-session';
 
 /** FE-2: × or Esc pressed twice within 1s → replace to decoy notes <300ms */
 export function QuickExitButton() {
@@ -92,5 +93,6 @@ export function QuickExitButton() {
 
 function exitNow() {
   lockSafeWordGate();
+  clearVaultPassphrase();
   window.location.replace(WebRoutes.notes);
 }

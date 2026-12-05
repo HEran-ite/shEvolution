@@ -104,11 +104,16 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
 }
 
 // Listen for login, logout, and session changes.
-export function onAuthStateChange(callback: (user: AuthUser | null) => void) {
+export function onAuthStateChange(
+  callback: (user: AuthUser | null, accessToken: string | null) => void,
+) {
   const {
     data: { subscription },
   } = supabase.auth.onAuthStateChange((_event, session) => {
-    callback(session?.user ? formatUser(session.user) : null);
+    callback(
+      session?.user ? formatUser(session.user) : null,
+      session?.access_token ?? null,
+    );
   });
 
   return () => subscription.unsubscribe();

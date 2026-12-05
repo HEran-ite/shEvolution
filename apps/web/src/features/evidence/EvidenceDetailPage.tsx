@@ -1,13 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EvidenceRoutes, type EvidenceMetadata } from '@biruh-enat/shared';
+import { EvidenceBackLink } from './EvidenceBackLink';
+import { EvidenceLocalPreview } from './EvidenceLocalPreview';
 import { EVIDENCE_SOURCE_LABELS, evidenceRepository } from './evidenceRepository';
 
 export function EvidenceDetailPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [item, setItem] = useState<EvidenceMetadata>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [showTech, setShowTech] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -39,15 +45,29 @@ export function EvidenceDetailPage() {
     };
   }, [id]);
 
+  async function handleDelete() {
+    if (!item) return;
+    if (!window.confirm(`Delete “${item.fileName}”? This cannot be undone.`)) return;
+
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await evidenceRepository.remove(item.id);
+      navigate(EvidenceRoutes.root, { replace: true });
+    } catch {
+      setDeleteError('Could not delete that file.');
+      setDeleting(false);
+    }
+  }
+
   if (loading) {
     return (
-      <section className="evidence-state" role="status" aria-live="polite">
-        <span className="evidence-state__mark" aria-hidden>
-          …
-        </span>
-        <div>
-          <h2>Loading item metadata…</h2>
-          <p>No plaintext preview is opened automatically.</p>
+      <section className="evidence-stack" role="status">
+        <EvidenceBackLink to={EvidenceRoutes.root} label="Back to files" />
+        <div className="evidence-state">
+          <div>
+            <h2>Loading…</h2>
+          </div>
         </div>
       </section>
     );
@@ -55,16 +75,13 @@ export function EvidenceDetailPage() {
 
   if (error || !item) {
     return (
-      <section className="evidence-state evidence-state--error" role="alert">
-        <span className="evidence-state__mark" aria-hidden>
-          !
-        </span>
-        <div>
-          <h2>Item not available</h2>
-          <p>This vault item could not be loaded. It may have expired after a server restart.</p>
-          <Link className="evidence-button evidence-button--primary" to={EvidenceRoutes.root}>
-            Return to vault
-          </Link>
+      <section className="evidence-stack" role="alert">
+        <EvidenceBackLink to={EvidenceRoutes.root} label="Back to files" />
+        <div className="evidence-state evidence-state--error">
+          <div>
+            <h2>File not found</h2>
+            <p>It may have been deleted, or lost after a server restart (temporary mode).</p>
+          </div>
         </div>
       </section>
     );
@@ -74,58 +91,73 @@ export function EvidenceDetailPage() {
     <section className="evidence-stack" aria-labelledby="evidence-detail-title">
       <div className="evidence-section-heading">
         <div>
-          <p className="evidence-page__eyebrow">Item details · metadata only</p>
+          <div className="evidence-back-row">
+            <EvidenceBackLink to={EvidenceRoutes.root} label="Back to files" />
+          </div>
           <h2 id="evidence-detail-title">{item.fileName}</h2>
+          <p className="evidence-section-heading__supporting">
+            {EVIDENCE_SOURCE_LABELS[item.source]} · saved{' '}
+            {new Date(item.receivedAt).toLocaleString()}
+          </p>
         </div>
-        <Link className="evidence-button evidence-button--quiet" to={EvidenceRoutes.root}>
-          Back to vault
-        </Link>
       </div>
 
       <div className="evidence-panel">
-        <div className="evidence-detail-privacy">
-          <strong>Encrypted before upload</strong>
-          <span>Plaintext stays on your device. This screen shows metadata and hashes only.</span>
-        </div>
+        <p className="evidence-detail-lead">
+          This file is still locked on the server. Unlock it below to open it on this phone only.
+        </p>
 
-        <dl className="evidence-detail-grid">
-          <div>
-            <dt>Type</dt>
-            <dd>{item.mime}</dd>
-          </div>
-          <div>
-            <dt>Source</dt>
-            <dd>{EVIDENCE_SOURCE_LABELS[item.source]}</dd>
-          </div>
-          <div>
-            <dt>Size</dt>
-            <dd>{item.sizeBytes === undefined ? 'Not recorded' : `${item.sizeBytes} bytes`}</dd>
-          </div>
-          <div>
-            <dt>Device time</dt>
-            <dd>{item.deviceTime ?? 'Not recorded'}</dd>
-          </div>
-          <div>
-            <dt>Server time</dt>
-            <dd>{item.receivedAt}</dd>
-          </div>
-          <div className="evidence-detail-grid__wide">
-            <dt>SHA-256</dt>
-            <dd className="evidence-meta__hash">{item.sha256}</dd>
-          </div>
-          <div className="evidence-detail-grid__wide">
-            <dt>Chain hash</dt>
-            <dd className="evidence-meta__hash">{item.chainHash ?? 'Not recorded'}</dd>
-          </div>
-        </dl>
+        <EvidenceLocalPreview item={item} />
+
+        <details
+          className="evidence-tech-details"
+          open={showTech}
+          onToggle={(event) => setShowTech((event.target as HTMLDetailsElement).open)}
+        >
+          <summary>Technical details (optional)</summary>
+          <dl className="evidence-detail-grid">
+            <div>
+              <dt>Type</dt>
+              <dd>{item.mime}</dd>
+            </div>
+            <div>
+              <dt>Size</dt>
+              <dd>
+                {item.sizeBytes === undefined ? '—' : `${item.sizeBytes} bytes`}
+              </dd>
+            </div>
+            <div className="evidence-detail-grid__wide">
+              <dt>SHA-256</dt>
+              <dd className="evidence-meta__hash">{item.sha256}</dd>
+            </div>
+            <div className="evidence-detail-grid__wide">
+              <dt>Chain hash</dt>
+              <dd className="evidence-meta__hash">{item.chainHash ?? '—'}</dd>
+            </div>
+          </dl>
+        </details>
+
+        {deleteError && (
+          <p className="evidence-upload-status evidence-upload-status--error" role="alert">
+            {deleteError}
+          </p>
+        )}
 
         <div className="evidence-button-row">
-          <Link className="evidence-button evidence-button--primary" to={EvidenceRoutes.history(item.id)}>
-            View custody history
+          <Link className="evidence-button evidence-button--quiet" to={EvidenceRoutes.history(item.id)}>
+            History
           </Link>
           <Link className="evidence-button evidence-button--quiet" to={EvidenceRoutes.pack}>
             Add to pack
           </Link>
+          <button
+            className="evidence-button evidence-button--danger"
+            type="button"
+            disabled={deleting}
+            onClick={() => void handleDelete()}
+          >
+            {deleting ? 'Deleting…' : 'Delete'}
+          </button>
         </div>
       </div>
     </section>

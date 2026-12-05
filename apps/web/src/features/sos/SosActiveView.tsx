@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { EvidenceRoutes } from '@biruh-enat/shared';
 import {
   CloseIcon,
   InfoIcon,
@@ -279,7 +281,7 @@ export function SosActiveView({
         </div>
 
         <p className="sos-meta-label">
-          Locally recorded segments: {segmentCount} · Encrypted: {encryptedCount} · Demo uploaded: {uploadedCount}
+          Locally recorded segments: {segmentCount} · Encrypted: {encryptedCount} · Vault uploaded: {uploadedCount}
         </p>
 
         <div className="sos-hero-actions">
@@ -293,13 +295,20 @@ export function SosActiveView({
               <span>Cancel</span>
             </button>
           ) : isStopped ? (
-            <button
-              type="button"
-              className="sos-primary-pill"
-              onClick={onResetToIdle}
-            >
-              <span>Return to Sync notes</span>
-            </button>
+            <>
+              <button
+                type="button"
+                className="sos-primary-pill"
+                onClick={onResetToIdle}
+              >
+                <span>Return to Sync notes</span>
+              </button>
+              {uploadedCount > 0 ? (
+                <Link className="sos-soft-btn" to={EvidenceRoutes.root}>
+                  Open Evidence vault ({uploadedCount})
+                </Link>
+              ) : null}
+            </>
           ) : (
             <button
               type="button"
@@ -423,14 +432,14 @@ export function SosActiveView({
 
           <div className="sos-delivery-row">
             <div>
-              <p className="sos-contact-item__name">3. Uploaded (demo Evidence API)</p>
+              <p className="sos-contact-item__name">3. Uploaded to Evidence vault</p>
               <p className="sos-contact-item__meta">
                 {uploadStatus === 'disabled'
-                  ? 'Disabled — no ciphertext uploaded.'
+                  ? 'Disabled — no ciphertext uploaded. Turn on Save to Evidence Vault on the Sync idle screen.'
                   : uploadError
                     ? `${uploadError}${uploadedCount > 0 ? ` (${uploadedCount} uploaded)` : ''}`
                     : lastUploadedId
-                      ? `Demo ciphertext sent (${uploadedCount} ok, latest ${lastUploadedId}).`
+                      ? `${uploadedCount} segment(s) in Evidence (latest ${lastUploadedId}). Open Evidence → Recordings.`
                       : 'Sends ciphertext only via POST /api/evidence (source=recording).'}
               </p>
             </div>

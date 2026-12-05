@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  getVaultPassphrase,
+  setVaultPassphrase as setSharedVaultPassphrase,
+} from '../../lib/vault-session';
+import { useVaultSession } from '../evidence/useVaultSession';
 import { SosActiveView } from './SosActiveView';
 import { SosCountdownView } from './SosCountdownView';
 import { SosDetailsView } from './SosDetailsView';
@@ -36,10 +41,17 @@ export function SosPage() {
   const [locationLabel, setLocationLabel] = useState<string>('Home');
   const [contacts, setContacts] = useState<SosTrustedContact[]>(DEMO_TRUSTED_CONTACTS);
 
+  const { passphrase: sharedVaultPassphrase, unlocked: vaultUnlocked } =
+    useVaultSession();
   const [videoEnabled, setVideoEnabled] = useState(false);
-  const [demoUploadEnabled, setDemoUploadEnabled] = useState(false);
+  // Default on when Evidence vault is already unlocked so Sync → Evidence works.
+  const [demoUploadEnabled, setDemoUploadEnabled] = useState(() =>
+    Boolean(getVaultPassphrase()),
+  );
   // In-memory only: never persisted to localStorage, sessionStorage, cookies, or server
-  const [vaultPassphrase, setVaultPassphrase] = useState('');
+  const [vaultPassphrase, setVaultPassphrase] = useState(
+    () => getVaultPassphrase() ?? '',
+  );
   const [safeWordEnabled, setSafeWordEnabled] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -47,10 +59,23 @@ export function SosPage() {
   const [devPreview, setDevPreview] = useState<DevPreviewOverride>(null);
   const countdownTimerRef = useRef<number | null>(null);
 
-  const passphraseRef = useRef(vaultPassphrase);
-  passphraseRef.current = vaultPassphrase;
+  // Prefer shared Evidence vault passphrase so Sync recordings decrypt in the vault.
+  const effectivePassphrase = (
+    sharedVaultPassphrase || vaultPassphrase
+  ).trim();
+  const passphraseRef = useRef(effectivePassphrase);
+  passphraseRef.current = effectivePassphrase;
   const demoUploadEnabledRef = useRef(demoUploadEnabled);
   demoUploadEnabledRef.current = demoUploadEnabled;
+
+  useEffect(() => {
+    if (sharedVaultPassphrase && !vaultPassphrase) {
+      setVaultPassphrase(sharedVaultPassphrase);
+    }
+    if (sharedVaultPassphrase && !demoUploadEnabled) {
+      setDemoUploadEnabled(true);
+    }
+  }, [sharedVaultPassphrase, vaultPassphrase, demoUploadEnabled]);
 
   const vaultUpload = useSosVaultUpload(demoUploadEnabled);
   const liveLocation = useSosLiveLocation();
@@ -186,13 +211,22 @@ export function SosPage() {
     });
   };
 
+  const handlePassphraseChange = (value: string) => {
+    setVaultPassphrase(value);
+    if (value.trim().length >= 6) {
+      setSharedVaultPassphrase(value);
+    }
+  };
+
   const handleToggleDemoUpload = () => {
     setValidationError(null);
     setDemoUploadEnabled((prev) => {
       const next = !prev;
       if (!next) {
-        setVaultPassphrase('');
         vaultUpload.resetUploadState();
+      } else {
+        const shared = getVaultPassphrase();
+        if (shared) setVaultPassphrase(shared);
       }
       return next;
     });
@@ -204,11 +238,17 @@ export function SosPage() {
     setValidationError(null);
     recorder.clearError();
 
-    if (demoUploadEnabled && vaultPassphrase.trim().length === 0) {
+    if (demoUploadEnabled && effectivePassphrase.length === 0) {
       setValidationError(
-        'Enter a vault passphrase or turn off Demo Vault Upload before starting.',
+        vaultUnlocked
+          ? 'Your vault passphrase is missing. Unlock Evidence again, or turn off vault upload.'
+          : 'Unlock Evidence (or enter your vault passphrase here) so Sync recordings appear in the vault — or turn vault upload off.',
       );
       return;
+    }
+
+    if (demoUploadEnabled && effectivePassphrase.length >= 6) {
+      setSharedVaultPassphrase(effectivePassphrase);
     }
 
     vaultUpload.resetUploadState();
@@ -235,7 +275,8 @@ export function SosPage() {
     recorder.resetRecorder();
     vaultUpload.resetUploadState();
     liveLocation.resetLocation();
-    setVaultPassphrase('');
+    // Keep shared vault unlock; only clear the local field if vault is locked.
+    if (!getVaultPassphrase()) setVaultPassphrase('');
     setStatusNotice(null);
     setFlowState('idle');
   };
@@ -324,10 +365,11 @@ export function SosPage() {
           onToggleVideo={() => setVideoEnabled((v) => !v)}
           demoUploadEnabled={demoUploadEnabled}
           onToggleDemoUpload={handleToggleDemoUpload}
-          vaultPassphrase={vaultPassphrase}
+          vaultPassphrase={effectivePassphrase}
+          vaultUnlocked={vaultUnlocked}
           onPassphraseChange={(val) => {
             setValidationError(null);
-            setVaultPassphrase(val);
+            handlePassphraseChange(val);
           }}
           safeWordEnabled={safeWordEnabled}
           onToggleSafeWord={() => setSafeWordEnabled((v) => !v)}

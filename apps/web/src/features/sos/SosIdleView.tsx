@@ -19,6 +19,7 @@ type SosIdleViewProps = {
   demoUploadEnabled: boolean;
   onToggleDemoUpload: () => void;
   vaultPassphrase: string;
+  vaultUnlocked?: boolean;
   onPassphraseChange: (value: string) => void;
   safeWordEnabled: boolean;
   onToggleSafeWord: () => void;
@@ -37,6 +38,7 @@ export function SosIdleView({
   demoUploadEnabled,
   onToggleDemoUpload,
   vaultPassphrase,
+  vaultUnlocked = false,
   onPassphraseChange,
   safeWordEnabled,
   onToggleSafeWord,
@@ -139,17 +141,19 @@ export function SosIdleView({
         </p>
       </section>
 
-      <section className="sos-card" aria-label="Demo vault encryption and upload">
+      <section className="sos-card" aria-label="Evidence vault encryption and upload">
         <div className="sos-card__header">
           <div className="sos-card__title-group">
-            <h2 className="sos-card__title">Demo Vault Upload</h2>
-            <span className="sos-pill sos-pill--muted">Demo API only</span>
+            <h2 className="sos-card__title">Also save in Evidence</h2>
+            <span className="sos-pill sos-pill--muted">
+              {vaultUnlocked ? 'Key ready' : 'Locked upload'}
+            </span>
           </div>
           <button
             type="button"
             role="switch"
             aria-checked={demoUploadEnabled}
-            aria-label="Enable encrypted upload to demo Evidence API"
+            aria-label="Save Sync recordings to Evidence"
             className={`sos-switch ${demoUploadEnabled ? 'is-on' : ''}`}
             onClick={onToggleDemoUpload}
           >
@@ -158,39 +162,48 @@ export function SosIdleView({
         </div>
 
         <p className="sos-muted-copy">
-          Development integration only: encrypts segments in your browser and uploads to temporary in-memory demo storage (shared <code>demo-user</code>, no authentication or permanent storage). Use synthetic audio only — do not upload real recordings.
+          On = each clip is locked on this phone with your Evidence passphrase, then stored. Later open{' '}
+          <strong>Evidence → From Sync</strong> to find them. Sign in so they survive server restarts.
         </p>
 
         {demoUploadEnabled ? (
           <div className="sos-passphrase-box">
             <label htmlFor="sos-vault-passphrase" className="sos-field-label">
-              <LockIcon size={13} /> Vault passphrase (kept in memory only)
+              <LockIcon size={13} /> Same passphrase as Evidence
             </label>
-            <div className="sos-custom-loc__row">
-              <input
-                id="sos-vault-passphrase"
-                type="password"
-                autoComplete="new-password"
-                className="sos-input"
-                placeholder="Enter passphrase (never stored or sent)"
-                value={vaultPassphrase}
-                onChange={(e) => onPassphraseChange(e.target.value)}
-              />
-              {vaultPassphrase ? (
-                <button
-                  type="button"
-                  className="sos-soft-btn"
-                  onClick={() => onPassphraseChange('')}
-                >
-                  Clear
-                </button>
-              ) : null}
-            </div>
-            <p className="sos-placeholder-note">
-              {needsPassphrase
-                ? 'Enter a passphrase above to encrypt segments, or turn this off for local-only recording.'
-                : 'Ready to encrypt segments with AES-256-GCM before demo upload. Passphrase never leaves this browser.'}
-            </p>
+            {vaultUnlocked && vaultPassphrase ? (
+              <p className="sos-placeholder-note">
+                Using the key already in this tab. Clips will show under Evidence → From Sync.
+              </p>
+            ) : (
+              <>
+                <div className="sos-custom-loc__row">
+                  <input
+                    id="sos-vault-passphrase"
+                    type="password"
+                    autoComplete="new-password"
+                    className="sos-input"
+                    placeholder="Your Evidence passphrase"
+                    value={vaultPassphrase}
+                    onChange={(e) => onPassphraseChange(e.target.value)}
+                  />
+                  {vaultPassphrase ? (
+                    <button
+                      type="button"
+                      className="sos-soft-btn"
+                      onClick={() => onPassphraseChange('')}
+                    >
+                      Clear
+                    </button>
+                  ) : null}
+                </div>
+                <p className="sos-placeholder-note">
+                  {needsPassphrase
+                    ? 'Type the passphrase, or open Evidence first so this tab remembers it.'
+                    : 'Ready — locked clips will appear in Evidence after upload.'}
+                </p>
+              </>
+            )}
           </div>
         ) : null}
       </section>

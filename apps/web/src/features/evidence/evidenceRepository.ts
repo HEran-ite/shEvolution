@@ -7,12 +7,26 @@ import type {
   EvidenceMetadata,
   EvidenceSource,
 } from '@biruh-enat/shared';
-import { listCustody, listEvidence } from '../../lib/api';
+import { deleteEvidence, listCustody, listEvidence } from '../../lib/api';
+
+export type VaultPersistence = 'supabase' | 'memory';
+export type VaultPersistenceReason =
+  | 'supabase'
+  | 'anonymous'
+  | 'no_service_role';
+
+export interface EvidenceListResult {
+  items: EvidenceMetadata[];
+  persistence: VaultPersistence;
+  persistenceReason: VaultPersistenceReason;
+  apiSignedIn: boolean;
+}
 
 export interface EvidenceRepository {
-  list(): Promise<EvidenceMetadata[]>;
+  list(): Promise<EvidenceListResult>;
   get(id: string): Promise<EvidenceMetadata | undefined>;
   history(id: string): Promise<CustodyEntry[]>;
+  remove(id: string): Promise<void>;
 }
 
 export interface MockEvidenceRepositoryOptions {
@@ -114,20 +128,37 @@ function asCustody(raw: Record<string, unknown>): CustodyEntry {
   };
 }
 
-/** Live vault — talks to Express in-memory evidence + custody routes. */
+/** Live vault — Supabase durable when signed in; otherwise memory demo. */
 export function createApiEvidenceRepository(): EvidenceRepository {
   return {
     async list() {
-      const { items } = await listEvidence();
-      return (items as unknown as Record<string, unknown>[]).map(asMetadata);
+      const response = await listEvidence();
+      return {
+        items: (response.items as unknown as Record<string, unknown>[]).map(
+          asMetadata,
+        ),
+        persistence: response.persistence === 'supabase' ? 'supabase' : 'memory',
+        persistenceReason:
+          response.persistenceReason === 'supabase' ||
+          response.persistenceReason === 'anonymous' ||
+          response.persistenceReason === 'no_service_role'
+            ? response.persistenceReason
+            : response.persistence === 'supabase'
+              ? 'supabase'
+              : 'no_service_role',
+        apiSignedIn: Boolean(response.signedIn),
+      };
     },
     async get(id) {
-      const items = await this.list();
+      const { items } = await this.list();
       return items.find((item) => item.id === id);
     },
     async history(id) {
       const { entries } = await listCustody(id);
       return (entries as unknown as Record<string, unknown>[]).map(asCustody);
+    },
+    async remove(id) {
+      await deleteEvidence(id);
     },
   };
 }
@@ -149,7 +180,12 @@ export function createMockEvidenceRepository(
 
   return {
     async list() {
-      return read(evidence.map((item) => ({ ...item })));
+      return read({
+        items: evidence.map((item) => ({ ...item })),
+        persistence: 'memory' as const,
+        persistenceReason: 'anonymous' as const,
+        apiSignedIn: false,
+      });
     },
     async get(id) {
       const item = evidence.find((candidate) => candidate.id === id);
@@ -161,6 +197,11 @@ export function createMockEvidenceRepository(
           .filter((entry) => entry.evidenceId === id)
           .map((entry) => ({ ...entry })),
       );
+    },
+    async remove(id) {
+      await read(undefined);
+      const index = evidence.findIndex((item) => item.id === id);
+      if (index >= 0) evidence.splice(index, 1);
     },
   };
 }
