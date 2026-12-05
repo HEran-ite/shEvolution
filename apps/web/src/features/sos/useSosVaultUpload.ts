@@ -61,6 +61,8 @@ function buildEvidenceFormData(
   });
 
   const fd = new FormData();
+  // Evidence API requires explicit consent (FE-11 / BE vault).
+  fd.append('consent', 'true');
   fd.append('ciphertext', cipherBlob, `${encrypted.fileName}.enc`);
   fd.append('sha256', encrypted.sha256);
   fd.append('salt', encrypted.saltB64);

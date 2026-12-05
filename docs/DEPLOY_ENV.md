@@ -34,12 +34,12 @@ Also set **Node.js Version** to `22.x` and **Root Directory** empty (repo root).
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` |
 | `OPENAI_API_KEY` | moderation |
 | `SUPABASE_URL` / `SUPABASE_ANON_KEY` | auth + privacy export |
-| `WEB_ORIGIN` | Vercel app URL, e.g. `https://shevolution-b9p9.vercel.app` (OAuth return) |
+| `SUPABASE_SERVICE_ROLE_KEY` | server-only — Evidence vault Storage + `oauth_tokens` (never ship to web) |
+| `WEB_ORIGIN` | Vercel app URL, e.g. `https://shevolution-b9p9.vercel.app` (CORS / OAuth return) |
 | `PUBLIC_BASE_URL` | this Render service URL |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Gmail read-only OAuth (optional; demo inbox works without) |
 | `GOOGLE_REDIRECT_URI` | `https://<api>.onrender.com/api/oauth/google/callback` |
 | `TOKEN_KMS_KEY` | 64 hex chars (`openssl rand -hex 32`) — encrypts OAuth refresh tokens |
-| `SUPABASE_SERVICE_ROLE_KEY` | persists `oauth_tokens` (server-side; never ship to web) |
 
 Do **not** set `PORT` on Render (platform provides it).  
 Health check path: `/api/health`.

@@ -26,6 +26,14 @@ export function HomePage() {
       cta: t('home.tools.evidenceCta'),
     },
     {
+      to: WebRoutes.sos,
+      title: t('home.tools.syncTitle', { defaultValue: 'Sync notes' }),
+      body: t('home.tools.syncBody', {
+        defaultValue: 'Private check-in with encrypted notes when you need a quiet sync.',
+      }),
+      cta: t('home.tools.syncCta', { defaultValue: 'Open Sync' }),
+    },
+    {
       to: WebRoutes.stopncii,
       title: t('home.tools.stopnciiTitle'),
       body: t('home.tools.stopnciiBody'),

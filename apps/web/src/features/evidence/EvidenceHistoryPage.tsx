@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
 import { EvidenceRoutes, type CustodyEntry, type EvidenceMetadata } from '@biruh-enat/shared';
+import { useParams } from 'react-router-dom';
+import { EvidenceBackLink } from './EvidenceBackLink';
 import { evidenceRepository } from './evidenceRepository';
 
 export function EvidenceHistoryPage() {
@@ -43,13 +44,16 @@ export function EvidenceHistoryPage() {
 
   if (loading) {
     return (
-      <section className="evidence-state" role="status" aria-live="polite">
-        <span className="evidence-state__mark" aria-hidden>
-          …
-        </span>
-        <div>
-          <h2>Loading custody history…</h2>
-          <p>Reading custody metadata without opening plaintext.</p>
+      <section className="evidence-stack" role="status" aria-live="polite">
+        <EvidenceBackLink to={EvidenceRoutes.root} label="Back to vault" />
+        <div className="evidence-state">
+          <span className="evidence-state__mark" aria-hidden>
+            …
+          </span>
+          <div>
+            <h2>Loading custody history…</h2>
+            <p>Reading custody metadata without opening plaintext.</p>
+          </div>
         </div>
       </section>
     );
@@ -57,16 +61,16 @@ export function EvidenceHistoryPage() {
 
   if (error || !item) {
     return (
-      <section className="evidence-state evidence-state--error" role="alert">
-        <span className="evidence-state__mark" aria-hidden>
-          !
-        </span>
-        <div>
-          <h2>History unavailable</h2>
-          <p>This synthetic demo item or its custody metadata is not available.</p>
-          <Link className="evidence-button evidence-button--primary" to={EvidenceRoutes.root}>
-            Return to vault
-          </Link>
+      <section className="evidence-stack" role="alert">
+        <EvidenceBackLink to={EvidenceRoutes.root} label="Back to vault" />
+        <div className="evidence-state evidence-state--error">
+          <span className="evidence-state__mark" aria-hidden>
+            !
+          </span>
+          <div>
+            <h2>History unavailable</h2>
+            <p>This item or its custody metadata is not available.</p>
+          </div>
         </div>
       </section>
     );
@@ -76,12 +80,13 @@ export function EvidenceHistoryPage() {
     <section className="evidence-stack" aria-labelledby="evidence-history-title">
       <div className="evidence-section-heading">
         <div>
+          <div className="evidence-back-row">
+            <EvidenceBackLink to={EvidenceRoutes.detail(item.id)} label="Back to details" />
+            <EvidenceBackLink to={EvidenceRoutes.root} label="Vault" />
+          </div>
           <p className="evidence-page__eyebrow">Custody log · metadata only</p>
           <h2 id="evidence-history-title">{item.fileName}</h2>
         </div>
-        <Link className="evidence-button evidence-button--quiet" to={EvidenceRoutes.detail(item.id)}>
-          Item details
-        </Link>
       </div>
 
       {entries.length === 0 ? (
@@ -112,8 +117,8 @@ export function EvidenceHistoryPage() {
       )}
 
       <div className="evidence-note">
-        <strong>Demo custody chain</strong>
-        <span>These entries are fictional metadata and will be replaced by the API response later.</span>
+        <strong>Custody chain</strong>
+        <span>Append-only custody metadata from the vault API. Ciphertext stays encrypted; this log never includes plaintext.</span>
       </div>
     </section>
   );

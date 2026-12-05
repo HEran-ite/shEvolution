@@ -1,27 +1,39 @@
 /** Owner: Zeni — FE-11 / FE-12 · see docs/features/F2-evidence.md */
-import { NavLink, Outlet } from 'react-router-dom';
-import { EvidenceRoutes } from '@biruh-enat/shared';
+import { Outlet } from 'react-router-dom';
+import { clearVaultPassphrase } from '../../lib/vault-session';
+import { useVaultSession } from './useVaultSession';
 import './evidence.css';
 
+/**
+ * Simple vault shell. Actions live on the Files home cards (Save / Sync / Pack).
+ */
 export function EvidencePage() {
+  const { unlocked } = useVaultSession();
+
   return (
     <section className="evidence-page">
       <header className="evidence-page__header">
         <div>
-          <p className="evidence-page__eyebrow">Private space</p>
-          <h1>Evidence Vault</h1>
+          <h1>Evidence</h1>
           <p className="evidence-page__intro">
-            Encrypted before upload. Plaintext stays on your device.
+            Your private locked folder. One secret phrase. We never see what is inside.
           </p>
         </div>
 
-        <nav className="evidence-page__nav" aria-label="Evidence vault">
-          <NavLink to={EvidenceRoutes.root} end>
-            Vault
-          </NavLink>
-          <NavLink to={EvidenceRoutes.add}>Add Evidence</NavLink>
-          <NavLink to={EvidenceRoutes.pack}>Create Evidence Pack</NavLink>
-        </nav>
+        {unlocked ? (
+          <div className="evidence-vault-status">
+            <span className="evidence-vault-status__badge" aria-live="polite">
+              Phrase remembered here
+            </span>
+            <button
+              className="evidence-button evidence-button--quiet"
+              type="button"
+              onClick={() => clearVaultPassphrase()}
+            >
+              Forget phrase on this phone
+            </button>
+          </div>
+        ) : null}
       </header>
 
       <div className="evidence-page__content">

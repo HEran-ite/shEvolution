@@ -107,19 +107,87 @@ export async function encryptFile(
   }
 }
 
-export async function decryptToBytes(
-  blob: {
-    salt: string;
-    iv: string;
-    /** Prefer blob when uploading; API responses often send base64. */
-    ciphertextBlob?: Blob;
-    ciphertextB64?: string;
-    sha256: string;
+export type DecryptStage = 'load' | 'key' | 'decrypt' | 'hash';
+
+type DecryptBlob = {
+  salt: string;
+  iv: string;
+  /** Prefer blob when uploading; API responses often send base64. */
+  ciphertextBlob?: Blob;
+  ciphertextB64?: string;
+  sha256: string;
+  mime: string;
+  fileName: string;
+};
+
+type PendingDecrypt = {
+  resolve: (value: {
+    bytes: Uint8Array;
     mime: string;
     fileName: string;
-  },
+  }) => void;
+  reject: (reason?: unknown) => void;
+  onStage?: (stage: DecryptStage) => void;
+  mime: string;
+  fileName: string;
+};
+
+let decryptWorker: Worker | null = null;
+let decryptReqId = 0;
+const pendingDecrypts = new Map<number, PendingDecrypt>();
+
+function getDecryptWorker() {
+  if (decryptWorker) return decryptWorker;
+  decryptWorker = new Worker(
+    new URL('./vault-decrypt.worker.ts', import.meta.url),
+    { type: 'module' },
+  );
+  decryptWorker.onmessage = (event: MessageEvent) => {
+    const data = event.data as {
+      id: number;
+      stage?: DecryptStage;
+      ok?: boolean;
+      bytes?: ArrayBuffer;
+      error?: string;
+    };
+    const pending = pendingDecrypts.get(data.id);
+    if (!pending) return;
+
+    if (data.stage) {
+      pending.onStage?.(data.stage);
+      return;
+    }
+
+    pendingDecrypts.delete(data.id);
+    if (data.ok && data.bytes) {
+      pending.resolve({
+        bytes: new Uint8Array(data.bytes),
+        mime: pending.mime,
+        fileName: pending.fileName,
+      });
+      return;
+    }
+    pending.reject(
+      new Error(data.error?.trim() || 'Decrypt failed in background worker'),
+    );
+  };
+  decryptWorker.onerror = (event) => {
+    const message = event.message || 'Vault decrypt worker failed';
+    for (const [id, pending] of pendingDecrypts) {
+      pending.reject(new Error(message));
+      pendingDecrypts.delete(id);
+    }
+  };
+  return decryptWorker;
+}
+
+/** Main-thread fallback if Workers are unavailable. */
+async function decryptToBytesMain(
+  blob: DecryptBlob,
   passphrase: string,
+  onStage?: (stage: DecryptStage) => void,
 ) {
+  onStage?.('load');
   const salt = b64ToBuf(blob.salt);
   const iv = b64ToBuf(blob.iv);
   const cipher = blob.ciphertextBlob
@@ -129,12 +197,22 @@ export async function decryptToBytes(
       : (() => {
           throw new Error('Missing ciphertext for decrypt');
         })();
+  onStage?.('key');
   const key = await deriveKey(passphrase, salt);
-  const plain = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: iv as BufferSource },
-    key,
-    cipher as BufferSource,
-  );
+  let plain: ArrayBuffer;
+  onStage?.('decrypt');
+  try {
+    plain = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: iv as BufferSource },
+      key,
+      cipher as BufferSource,
+    );
+  } catch {
+    throw new Error(
+      'Wrong vault passphrase, or this ciphertext cannot be decrypted.',
+    );
+  }
+  onStage?.('hash');
   const hex = await sha256Hex(plain);
   if (hex !== blob.sha256.toLowerCase()) {
     throw new Error('Hash mismatch after decrypt — file may be corrupt');
@@ -144,6 +222,60 @@ export async function decryptToBytes(
     mime: blob.mime,
     fileName: blob.fileName,
   };
+}
+
+/**
+ * Decrypt in a Web Worker when possible so PBKDF2 does not freeze the tab UI.
+ * Passphrase never leaves the device (worker is same-origin).
+ */
+export async function decryptToBytes(
+  blob: DecryptBlob,
+  passphrase: string,
+  onStage?: (stage: DecryptStage) => void,
+) {
+  if (typeof Worker === 'undefined') {
+    return decryptToBytesMain(blob, passphrase, onStage);
+  }
+
+  try {
+    const worker = getDecryptWorker();
+    const id = ++decryptReqId;
+    const ciphertext = blob.ciphertextBlob
+      ? await blob.ciphertextBlob.arrayBuffer()
+      : undefined;
+
+    return await new Promise<{
+      bytes: Uint8Array;
+      mime: string;
+      fileName: string;
+    }>((resolve, reject) => {
+      pendingDecrypts.set(id, {
+        resolve,
+        reject,
+        onStage,
+        mime: blob.mime,
+        fileName: blob.fileName,
+      });
+
+      const payload = {
+        id,
+        salt: blob.salt,
+        iv: blob.iv,
+        sha256: blob.sha256,
+        passphrase,
+        ciphertextB64: ciphertext ? undefined : blob.ciphertextB64,
+        ciphertext,
+      };
+
+      if (ciphertext) {
+        worker.postMessage(payload, [ciphertext]);
+      } else {
+        worker.postMessage(payload);
+      }
+    });
+  } catch {
+    return decryptToBytesMain(blob, passphrase, onStage);
+  }
 }
 
 export type EncryptedJsonBlob = {
@@ -182,7 +314,7 @@ export async function decryptJson<T>(
   const cipher = b64ToBuf(blob.ciphertextB64);
   const key = await deriveKey(passphrase, salt);
   const plain = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv },
+    { name: 'AES-GCM', iv: iv as BufferSource },
     key,
     cipher as BufferSource,
   );
