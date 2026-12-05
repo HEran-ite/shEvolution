@@ -3,16 +3,14 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim() || '';
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() || '';
 
+/** True when web env has Supabase URL + anon key (auth/login). */
 export const supabaseConfigured = Boolean(supabaseUrl && supabaseKey);
 
-if (!supabaseConfigured) {
-  console.warn(
-    'Supabase env missing (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY). Auth and settings will not work until configured.',
-  );
-}
-
-/** Browser Supabase client — auth + RLS for profiles/settings. */
+/**
+ * Soft client so the app still boots without Supabase.
+ * Auth pages need real keys in apps/web/.env.
+ */
 export const supabase: SupabaseClient = createClient(
   supabaseUrl || 'https://placeholder.supabase.co',
-  supabaseKey || 'public-anon-key',
+  supabaseKey || 'public-anon-placeholder',
 );

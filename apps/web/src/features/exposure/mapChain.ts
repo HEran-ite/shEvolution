@@ -1,5 +1,6 @@
 /**
  * Map SRS §3.3 ExposureChain JSON → vision-board GraphNode cards.
+ * Sanitizes inference text so exact places/times are not shown.
  */
 import type { GraphNode, NodeCategory } from './demoData';
 
@@ -37,6 +38,20 @@ const TONES: GraphNode['tone'][] = [
   'violet',
   'cream',
 ];
+
+/** Strip clock times and overly specific address-like tokens from display text. */
+export function sanitizeRiskText(input: string): string {
+  let s = input;
+  // Exact times: 7:30, 08:15 AM, 8.15
+  s = s.replace(
+    /\b([01]?\d|2[0-3])[:.][0-5]\d(\s?(AM|PM|am|pm))?\b/g,
+    'morning/afternoon hours',
+  );
+  // Common exact venue/street patterns → general
+  s = s.replace(/\b(Bole|Tomoca|Kazanchis|Piassa|CMC|Sar Bet)\b/gi, 'a nearby area');
+  s = s.replace(/\b\d{1,5}\s+\w+\s+(Street|St|Road|Rd|Avenue|Ave)\b/gi, 'a street');
+  return s;
+}
 
 function categoryFromClue(clue: string): NodeCategory {
   switch (clue) {
@@ -76,22 +91,39 @@ function riskLabel(risk: string): { text: string; level: InsightLevel } {
     : 'medium') as InsightLevel;
   const pretty =
     level === 'low' ? 'Low' : level === 'high' ? 'High' : 'Moderate';
-  return { text: `${pretty} · Demo`, level };
+  return { text: `${pretty} · Pattern`, level };
 }
 
 type InsightLevel = 'low' | 'medium' | 'high';
 
 function shortTitle(value: string): string {
-  const cut = value.split(/[—–|-]/)[0]?.trim() || value;
+  const cleaned = sanitizeRiskText(value);
+  const cut = cleaned.split(/[—–|-]/)[0]?.trim() || cleaned;
   return cut.length > 42 ? `${cut.slice(0, 40)}…` : cut;
 }
 
 function shortSub(value: string, method: string): string {
-  if (value.includes('—') || value.includes('–')) {
-    const parts = value.split(/[—–]/);
+  const cleaned = sanitizeRiskText(value);
+  if (cleaned.includes('—') || cleaned.includes('–')) {
+    const parts = cleaned.split(/[—–]/);
     return (parts[1] || method).trim();
   }
   return method.replace(/_/g, ' ');
+}
+
+function patternTitle(harm: string): string {
+  switch (harm) {
+    case 'whereabouts':
+      return 'Routine & whereabouts';
+    case 'routine':
+      return 'Daily routine pattern';
+    case 'identity':
+      return 'Identity clues';
+    case 'relationships':
+      return 'Relationship clues';
+    default:
+      return harm.replace(/_/g, ' ');
+  }
 }
 
 /** Build pin cards from API chain (fragments + top inference). */
@@ -101,6 +133,7 @@ export function chainToNodes(chain: ApiExposureChain): GraphNode[] {
     const risk = riskLabel(
       f.confidence >= 0.85 ? 'medium' : f.confidence >= 0.6 ? 'low' : 'low',
     );
+    const safeValue = sanitizeRiskText(f.value);
     return {
       id: f.id,
       category,
@@ -109,13 +142,16 @@ export function chainToNodes(chain: ApiExposureChain): GraphNode[] {
       subtitle: shortSub(f.value, f.method),
       tilt: TILTS[i % TILTS.length],
       pin: PINS[i % PINS.length],
-      tone: TONES[i % TONES.length] === 'violet' ? 'cream' : TONES[i % TONES.length],
+      tone:
+        TONES[i % TONES.length] === 'violet'
+          ? 'cream'
+          : TONES[i % TONES.length],
       insight: {
         risk: risk.text,
         riskLevel: risk.level,
-        inferred: f.value,
-        why: `Spotted via ${f.method.replace(/_/g, ' ')} (confidence ${Math.round(f.confidence * 100)}%). On its own this clue is limited — combinations raise risk.`,
-        fix: 'Review who can see this post, crop sensitive background details, or delay sharing until you leave the place.',
+        inferred: safeValue,
+        why: `This clue alone is limited. Combined with others it can strengthen a ${labelFor(category).toLowerCase()} pattern.`,
+        fix: 'Review who can see this post, crop sensitive background details, or delay sharing until you leave.',
         fixType: 'crop',
       },
     };
@@ -124,14 +160,13 @@ export function chainToNodes(chain: ApiExposureChain): GraphNode[] {
   const top = chain.inferences[0];
   if (top) {
     const risk = riskLabel(top.risk);
+    const n = top.from?.length || chain.fragments.length;
+    const safeConclusion = sanitizeRiskText(top.conclusion);
     fragmentNodes.push({
       id: top.id,
       category: 'identity',
       label: 'Combined insight',
-      title:
-        top.harm_type === 'whereabouts'
-          ? 'Identity & routine'
-          : top.harm_type.replace(/_/g, ' '),
+      title: patternTitle(top.harm_type),
       subtitle: 'Tap to see why this matters',
       tilt: -1.5,
       pin: '#7c3aed',
@@ -139,9 +174,9 @@ export function chainToNodes(chain: ApiExposureChain): GraphNode[] {
       insight: {
         risk: risk.text,
         riskLevel: risk.level,
-        inferred: top.conclusion,
-        why: 'Individual posts often feel harmless, but together they can narrow down where you spend time regularly.',
-        fix: top.fix.instruction,
+        inferred: safeConclusion,
+        why: `${n} linked post(s) form a risk pattern. Fixes stay under your control.`,
+        fix: sanitizeRiskText(top.fix.instruction),
         fixType: top.fix.type,
       },
     });

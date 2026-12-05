@@ -27,20 +27,71 @@ type Batch = {
 type StoredChain = {
   batchId: string;
   chain: ExposureChain;
+  expiresAt: string;
   inferenceStatus: Record<string, "open" | "fixed" | "dismissed">;
 };
 
 const batches = new Map<string, Batch>();
 const chains = new Map<string, StoredChain>();
 
-function storeChain(batchId: string, chain: ExposureChain): StoredChain {
+const HOUR_MS = 3600 * 1000;
+
+/** Drop expired batches/chains (24h default). */
+function purgeExpired(): void {
+  const now = Date.now();
+  for (const [id, batch] of batches) {
+    if (Date.parse(batch.expiresAt) <= now) {
+      batches.delete(id);
+      chains.delete(id);
+    }
+  }
+  for (const [id, chain] of chains) {
+    if (Date.parse(chain.expiresAt) <= now) {
+      chains.delete(id);
+      batches.delete(id);
+    }
+  }
+}
+
+// Hourly cleanup (also runs on each request via purgeExpired)
+setInterval(purgeExpired, HOUR_MS).unref?.();
+
+function storeChain(
+  batchId: string,
+  chain: ExposureChain,
+  expiresAt: string,
+): StoredChain {
   const inferenceStatus: StoredChain["inferenceStatus"] = {};
   for (const inf of chain.inferences) {
     inferenceStatus[inf.id] = "open";
   }
-  const row = { batchId, chain, inferenceStatus };
+  const row = { batchId, chain, expiresAt, inferenceStatus };
   chains.set(batchId, row);
   return row;
+}
+
+function getLiveBatch(batchId: string): Batch | undefined {
+  purgeExpired();
+  const batch = batches.get(batchId);
+  if (!batch) return undefined;
+  if (Date.parse(batch.expiresAt) <= Date.now()) {
+    batches.delete(batchId);
+    chains.delete(batchId);
+    return undefined;
+  }
+  return batch;
+}
+
+function getLiveChain(batchId: string): StoredChain | undefined {
+  purgeExpired();
+  const stored = chains.get(batchId);
+  if (!stored) return undefined;
+  if (Date.parse(stored.expiresAt) <= Date.now()) {
+    chains.delete(batchId);
+    batches.delete(batchId);
+    return undefined;
+  }
+  return stored;
 }
 
 export function exposureRouter(llm: LLMProvider): Router {
@@ -53,6 +104,7 @@ export function exposureRouter(llm: LLMProvider): Router {
       { name: "export", maxCount: 1 },
     ]),
     (req, res) => {
+      purgeExpired();
       const consent =
         req.body?.consent === "true" || req.body?.consent === true;
       if (!consent) {
@@ -66,7 +118,46 @@ export function exposureRouter(llm: LLMProvider): Router {
         return;
       }
 
-      const source = String(req.body?.source || "screenshots");
+      const source = String(req.body?.source || "demo");
+
+      // Anti-stalking: only owner export + demo unless flag enabled
+      if (
+        (source === "url" || source === "screenshots") &&
+        !config.enableUnverifiedSources
+      ) {
+        res.status(403).json({
+          error: {
+            code: "FORBIDDEN",
+            message:
+              "For your safety we only analyse your own account export or the Demo profile. Public URLs and screenshots of others are disabled.",
+            details: { source, enableUnverifiedSources: false },
+          },
+        });
+        return;
+      }
+
+      if (source !== "demo" && source !== "export" && source !== "url" && source !== "screenshots") {
+        res.status(400).json({
+          error: {
+            code: "VALIDATION",
+            message: 'source must be "demo" or "export"',
+            details: null,
+          },
+        });
+        return;
+      }
+
+      if (!config.enableUnverifiedSources && source !== "demo" && source !== "export") {
+        res.status(403).json({
+          error: {
+            code: "FORBIDDEN",
+            message: "Only Demo profile and Social export are allowed.",
+            details: null,
+          },
+        });
+        return;
+      }
+
       type Uploaded = {
         mimetype: string;
         buffer: Buffer;
@@ -77,16 +168,41 @@ export function exposureRouter(llm: LLMProvider): Router {
       const exportFiles = filesMap?.export ?? [];
       const allFiles = [...shotFiles, ...exportFiles];
 
+      if (source === "export" && exportFiles.length === 0 && allFiles.length === 0) {
+        res.status(400).json({
+          error: {
+            code: "VALIDATION",
+            message: "Upload your official social export ZIP (Download your information).",
+            details: null,
+          },
+        });
+        return;
+      }
+
       if (
-        source !== "demo" &&
-        source !== "url" &&
-        allFiles.length === 0 &&
+        config.enableUnverifiedSources &&
+        source === "screenshots" &&
+        shotFiles.length === 0
+      ) {
+        res.status(400).json({
+          error: {
+            code: "VALIDATION",
+            message: "Add at least one screenshot",
+            details: null,
+          },
+        });
+        return;
+      }
+
+      if (
+        config.enableUnverifiedSources &&
+        source === "url" &&
         !req.body?.postUrl
       ) {
         res.status(400).json({
           error: {
             code: "VALIDATION",
-            message: "Add screenshots, an export file, a URL, or use Demo profile",
+            message: "postUrl required",
             details: null,
           },
         });
@@ -94,7 +210,7 @@ export function exposureRouter(llm: LLMProvider): Router {
       }
 
       const batchId = `batch_${Date.now().toString(36)}`;
-      const expiresAt = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+      const expiresAt = new Date(Date.now() + 24 * HOUR_MS).toISOString();
       batches.set(batchId, {
         batchId,
         expiresAt,
@@ -113,12 +229,12 @@ export function exposureRouter(llm: LLMProvider): Router {
 
   router.post("/exposure/analyze", async (req, res) => {
     const batchId = String(req.body?.batchId || "");
-    const batch = batches.get(batchId);
+    const batch = getLiveBatch(batchId);
     if (!batch) {
       res.status(404).json({
         error: {
           code: "NOT_FOUND",
-          message: "Unknown batchId",
+          message: "Unknown or expired batchId (results auto-delete after 24 hours)",
           details: null,
         },
       });
@@ -131,11 +247,7 @@ export function exposureRouter(llm: LLMProvider): Router {
       try {
         let chain: ExposureChain;
 
-        // Demo profile → synthetic Selam chain (pitch-ready, no model required)
-        if (
-          batch.source === "demo" ||
-          (config.demoMode && batch.images.length === 0 && !batch.postUrl)
-        ) {
+        if (batch.source === "demo") {
           chain = SELAM_DEMO_CHAIN;
         } else {
           chain = await llm.structured<ExposureChain>(
@@ -143,12 +255,14 @@ export function exposureRouter(llm: LLMProvider): Router {
               {
                 role: "user",
                 content: [
-                  "Analyze these social posts / screenshots for Exposure Chain risks.",
+                  "Analyze this account owner's social export / selected own posts for Exposure Chain risk patterns.",
                   batch.notes ? `User notes: ${batch.notes}` : "",
-                  batch.postUrl ? `Public post URL: ${batch.postUrl}` : "",
+                  config.enableUnverifiedSources && batch.postUrl
+                    ? `Post URL: ${batch.postUrl}`
+                    : "",
                   `Source: ${batch.source}`,
                   `Image count: ${batch.images.length}`,
-                  "Return fragments + inferences matching the schema. Synthetic/demo-safe only.",
+                  "Return fragments + inferences. Use general risk-pattern language only — no exact addresses, times, or venue names.",
                 ]
                   .filter(Boolean)
                   .join("\n"),
@@ -165,24 +279,25 @@ export function exposureRouter(llm: LLMProvider): Router {
           );
         }
 
-        const stored = storeChain(batchId, chain);
+        const stored = storeChain(batchId, chain, batch.expiresAt);
         updateJob(job.id, {
           status: "done",
           resultId: batchId,
           result: {
             batchId,
+            expiresAt: batch.expiresAt,
             chain: stored.chain,
             inferenceStatus: stored.inferenceStatus,
           },
         });
       } catch (err) {
-        // Soft fallback so the pitch board still works if the model fails
-        const stored = storeChain(batchId, SELAM_DEMO_CHAIN);
+        const stored = storeChain(batchId, SELAM_DEMO_CHAIN, batch.expiresAt);
         updateJob(job.id, {
           status: "done",
           resultId: batchId,
           result: {
             batchId,
+            expiresAt: batch.expiresAt,
             chain: stored.chain,
             inferenceStatus: stored.inferenceStatus,
             fallback: true,
@@ -198,12 +313,12 @@ export function exposureRouter(llm: LLMProvider): Router {
 
   router.get("/exposure/chains/:batchId", (req, res) => {
     const batchId = req.params.batchId;
-    const stored = chains.get(batchId);
+    const stored = getLiveChain(batchId);
     if (!stored) {
       res.status(404).json({
         error: {
           code: "NOT_FOUND",
-          message: "No chain for this batch yet — poll the analyze job",
+          message: "No chain for this batch — expired or not ready (24h auto-delete)",
           details: null,
         },
       });
@@ -211,6 +326,7 @@ export function exposureRouter(llm: LLMProvider): Router {
     }
     res.json({
       batchId,
+      expiresAt: stored.expiresAt,
       chain: stored.chain,
       inferenceStatus: stored.inferenceStatus,
     });
@@ -230,12 +346,12 @@ export function exposureRouter(llm: LLMProvider): Router {
       });
       return;
     }
-    const stored = chains.get(batchId);
+    const stored = getLiveChain(batchId);
     if (!stored) {
       res.status(404).json({
         error: {
           code: "NOT_FOUND",
-          message: "Unknown batchId",
+          message: "Unknown or expired batchId",
           details: null,
         },
       });

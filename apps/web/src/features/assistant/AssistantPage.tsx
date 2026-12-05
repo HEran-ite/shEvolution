@@ -1482,6 +1482,7 @@ export function AssistantPage() {
                   }}
                 />
                 <select
+                  className="assistant__lang"
                   aria-label="Language"
                   value={lang}
                   onChange={(e) => {
@@ -1492,10 +1493,10 @@ export function AssistantPage() {
                     setLang(next);
                   }}
                 >
-                  <option value="en">EN — English</option>
-                  <option value="am">AM — አማርኛ</option>
-                  <option value="om">OM — Afaan Oromoo</option>
-                  <option value="ti">TI — ትግርኛ</option>
+                  <option value="en">EN</option>
+                  <option value="am">AM</option>
+                  <option value="om">OM</option>
+                  <option value="ti">TI</option>
                 </select>
                 <input
                   type="text"

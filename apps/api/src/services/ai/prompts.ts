@@ -86,6 +86,11 @@ export const P3_EXPOSURE_CHAIN = [
   "Never identify or profile other people — tag as person_present only.",
   "Rank chains by stalking / whereabouts risk.",
   "Output JSON matching the provided schema exactly.",
+  "SAFETY (anti-stalking): Describe risks in general terms (e.g. 'workplace', 'daily routine', 'home area', 'nearby café').",
+  "Never output exact addresses, exact clock times, exact place/business names, street names, or a combined identifiable profile of the person.",
+  "Inference conclusions must state RISK PATTERNS only — e.g. 'Several posts suggest a weekday morning routine near a café' — not 'At Tomoca Bole every weekday at 7:30'.",
+  "Fragment values may use generic labels (café photo, street sign in background, staff badge) without naming the venue or intersection.",
+  "Always include a practical fix per inference (crop, delay posting, restrict audience, remove geotag, etc.).",
 ].join(" ");
 
 /**
