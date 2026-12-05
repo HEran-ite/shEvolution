@@ -48,6 +48,7 @@ export const am: TranslationDict = {
     headline: 'ቦታሽ። ድምፅሽ። ደህንነትሽ።',
     body: 'እህት፣ እዚህ ያለው ሁሉ በአንቺ ቁጥጥር ስር ነው። ያለ ፈቃድሽ ምንም አይጋራም፣ አይቃኝም ወይም አይላክም።',
     inControl: 'በአንቺ ቁጥጥር ስር ነሽ፣ እህት',
+    guestHint: 'በነጻ ዳስሲ — መለያ ስትፈልጊ ብቻ ግቢ።',
     toolsHeading: 'ለአንቺ የተዘጋጁ መሳሪያዎች',
     foot: '{{name}} — ቦታሽ። ድምፅሽ። ደህንነትሽ።',
     tools: {
@@ -70,6 +71,8 @@ export const am: TranslationDict = {
     title: 'ውሂብ እና ግላዊነት',
     intro: 'እህት፣ መረጃሽ በአንቺ ቁጥጥር ስር ነው። ውሂብሽ እንዴት እንደሚከማች፣ እንደሚላክ እና እንደሚሰረዝ አስተዳድሪ።',
     signInHintDetail: '— የግላዊነት ቅንብሮችሽን ለመጫን እና ለማስቀመጥ።',
+    guestPrivacyHint:
+      'ቋንቋ ያለ መለያ ይሰራል። የግላዊነት፣ ኤክስፖርት እና መለያ ቅንብሮችን ለማስተዳደር ግቢ።',
     privacyBannerTitle: 'ግላዊነትሽ አስፈላጊ ነው',
     privacyBannerBody: 'የግል መረጃሽ እንክብካቤ ይገባዋል። እነዚህን ቅንብሮች በምትፈልጊበት ጊዜ ተመልሰሽ ገምግሚ።',
     language: {
@@ -279,6 +282,8 @@ export const am: TranslationDict = {
     welcomeHeading: 'ሰላም እህት — ትችያለሽ።',
     tagline: 'የዕለት ረዳትሽ። በምትፈልጊበት ጊዜ እዚህ ነኝ።',
     nothingShared: 'ያለ ፈቃድሽ ምንም አይጋራም',
+    guestChatHint:
+      'እንግዳ ሆነሽ ትጠቀሚያለሽ — ውይይት አይቀመጥም። በዚህ መሣሪያ ላይ የተመሰጠረ ታሪክ ለማቆየት ግባ።',
     liveTalk: 'ቀጥታ ንግግር',
     liveTalkOn: '● ቀጥታ ንግግር በርቷል',
     liveTalkTitle: 'መልሶችን በድምፅ ስሚ እና በማይክ ተናገሪ',

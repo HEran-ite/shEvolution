@@ -1327,6 +1327,13 @@ export function AssistantPage() {
         </div>
       </section>
 
+      {!user ? (
+        <p className="assistant__guest-hint" role="status">
+          {t('assistant.guestChatHint')}{' '}
+          <Link to={WebRoutes.login}>{t('common.signIn')}</Link>
+        </p>
+      ) : null}
+
       <div className="assistant__layout">
         <section aria-label={t('assistant.conversationAria')} className="assistant__chat-col">
           <div className="assistant__chat-card">

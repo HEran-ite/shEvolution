@@ -48,6 +48,7 @@ export const ti: TranslationDict = {
     headline: 'ቦታኺ። ድምጽኺ። ድሕንነትኺ።',
     body: 'ሓብቲ፣ ኣብዚ ዘሎ ኩሉ ኣብ ቁጽጽርኺ እዩ። ብዘይ ፍቓድኺ ዝኾነ ኣይካፈልን፣ ኣይስካንን ወይ ኣይልኣኽን።',
     inControl: 'ኣብ ቁጽጽርኺ ኢኺ፣ ሓብቲ',
+    guestHint: 'ብናጻ ዳህስሲ — ሕሳብ ምስ ደለኺ ጥራይ እተዊ።',
     toolsHeading: 'ንኣኺ ዝተዳለዉ መሳርሒታት',
     foot: '{{name}} — ቦታኺ። ድምጽኺ። ድሕንነትኺ።',
     tools: {
@@ -70,6 +71,8 @@ export const ti: TranslationDict = {
     title: 'ዳታን ውልቃውነትን',
     intro: 'ሓብቲ፣ ሓበሬታኺ ኣብ ቁጽጽርኺ እዩ። ዳታኺ ከመይ ከም ዝቕመጥ፣ ከም ዝልኣኽን ከም ዝድምሰስን ኣመሓድሪ።',
     signInHintDetail: '— ቅንብራት ውልቃውነትኪ ንምጽዓንን ንምቕማጥን።',
+    guestPrivacyHint:
+      'ቋንቋ ብዘይ ሕሳብ ይሰርሕ። ውልቃውነት፣ ምልኣኽን ቅንብራት ሕሳብን ንምሕደራ እተዊ።',
     privacyBannerTitle: 'ውልቃውነትኪ ኣገዳሲ እዩ',
     privacyBannerBody: 'ውልቃዊ ሓበሬታኺ ክንክን ይግብኦ። እዞም ቅንብራት እዚኦም ኣብ እትደልይሉ ግዜ ተመሊስኪ ግምገሚ።',
     language: {
@@ -279,6 +282,8 @@ export const ti: TranslationDict = {
     welcomeHeading: 'ሰላም ሓብቲ — ትኽእሊ።',
     tagline: 'ናይ መዓልቲ ሓጋዝትኺ። ኣብ እትደልይሉ ግዜ ኣብዚ ኣለኹ።',
     nothingShared: 'ብዘይ ፍቓድኺ ዝኾነ ኣይካፈልን',
+    guestChatHint:
+      'ከም ኣጋይሽ ትጥቀሚ ኣለኺ — ዝርርብ ኣይቕመጥን። ኣብዚ መሳርሒ ዝተመሓላለፈ ታሪኽ ንምቕማጥ እተዊ።',
     liveTalk: 'ቀጥታ ዝርርብ',
     liveTalkOn: '● ቀጥታ ዝርርብ ተኸፊቱ',
     liveTalkTitle: 'መልስታት ብድምጺ ስምዒ እሞ ብማይክ ተዛረቢ',

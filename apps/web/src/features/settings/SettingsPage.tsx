@@ -38,7 +38,7 @@ export function SettingsPage() {
 
     async function loadProfile() {
       if (!user) {
-        setProfileError(t("settings.needSignIn"));
+        setProfileError("");
         setIsLoadingProfile(false);
         return;
       }
@@ -149,199 +149,221 @@ export function SettingsPage() {
         ) : null}
       </header>
 
-      <AccountSettingsSection />
-
+      {/* Guests can change language on-device without signing in. */}
       <LanguageSettingsSection />
 
-      <section className={styles.privacyBanner}>
-        <div className={styles.bannerIcon}>♧</div>
-        <div>
-          <h2>{t("settings.privacyBannerTitle")}</h2>
-          <p>{t("settings.privacyBannerBody")}</p>
-        </div>
-      </section>
-
-      <section className={styles.section}>
-        <div className={styles.sectionHeading}>
-          <span className={styles.sectionIcon}>◈</span>
+      {!user ? (
+        <section className={styles.privacyBanner}>
+          <div className={styles.bannerIcon}>♧</div>
           <div>
-            <h2>{t("settings.storageHeading")}</h2>
-            <p>{t("settings.storageSub")}</p>
+            <h2>{t("settings.privacyBannerTitle")}</h2>
+            <p>{t("settings.guestPrivacyHint")}</p>
+            <p>
+              <Link to="/login" className={styles.actionLink}>
+                <span>{t("common.signIn")}</span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            </p>
           </div>
-        </div>
+        </section>
+      ) : (
+        <>
+          <AccountSettingsSection />
 
-        <div className={styles.settingsCard}>
-          <div className={styles.settingRow}>
-            <div className={styles.settingIcon}>▣</div>
-            <div className={styles.settingContent}>
-              <h3>{t("settings.localOnlyTitle")}</h3>
-              <p>{t("settings.localOnlyBody")}</p>
-              <span className={styles.statusLabel}>
-                {t("settings.localOnlyStatus")}
-              </span>
+          <section className={styles.privacyBanner}>
+            <div className={styles.bannerIcon}>♧</div>
+            <div>
+              <h2>{t("settings.privacyBannerTitle")}</h2>
+              <p>{t("settings.privacyBannerBody")}</p>
             </div>
-          </div>
+          </section>
 
-          <div className={styles.cardDivider} />
-
-          <div className={styles.settingRow}>
-            <div className={styles.settingIcon}>✓</div>
-            <div className={styles.settingContent}>
-              <h3>{t("settings.exportConsentTitle")}</h3>
-              <p>{t("settings.exportConsentBody")}</p>
-            </div>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={requireConsent}
-              aria-label={t("settings.exportConsentAria")}
-              className={`${styles.switch} ${
-                requireConsent ? styles.switchOn : ""
-              }`}
-              onClick={() => void handleConsentChange()}
-              disabled={isLoadingProfile || isSavingConsent || !user}
-            >
-              <span />
-            </button>
-          </div>
-
-          {isSavingConsent && (
-            <p role="status">{t("settings.exportConsentSaving")}</p>
-          )}
-
-          {consentError && <p role="alert">{consentError}</p>}
-
-          {consentMessage && <p role="status">{consentMessage}</p>}
-        </div>
-      </section>
-
-      <section className={styles.section}>
-        <div className={styles.sectionHeading}>
-          <span className={styles.sectionIcon}>◷</span>
-          <div>
-            <h2>{t("settings.autoDeleteHeading")}</h2>
-            <p>{t("settings.autoDeleteSub")}</p>
-          </div>
-        </div>
-
-        <div className={styles.settingsCard}>
-          <div className={styles.settingRow}>
-            <div className={styles.settingIcon}>⌛</div>
-            <div className={styles.settingContent}>
-              <h3>{t("settings.autoDeleteTitle")}</h3>
-              <p>{t("settings.autoDeleteBody")}</p>
+          <section className={styles.section}>
+            <div className={styles.sectionHeading}>
+              <span className={styles.sectionIcon}>◈</span>
+              <div>
+                <h2>{t("settings.storageHeading")}</h2>
+                <p>{t("settings.storageSub")}</p>
+              </div>
             </div>
 
-            <button
-              type="button"
-              role="switch"
-              aria-checked={autoDelete}
-              aria-label={t("settings.autoDeleteAria")}
-              className={`${styles.switch} ${
-                autoDelete ? styles.switchOn : ""
-              }`}
-              onClick={() => void handleAutoDeleteChange()}
-              disabled={isLoadingProfile || isSavingAutoDelete || !user}
-            >
-              <span />
-            </button>
-          </div>
+            <div className={styles.settingsCard}>
+              <div className={styles.settingRow}>
+                <div className={styles.settingIcon}>▣</div>
+                <div className={styles.settingContent}>
+                  <h3>{t("settings.localOnlyTitle")}</h3>
+                  <p>{t("settings.localOnlyBody")}</p>
+                  <span className={styles.statusLabel}>
+                    {t("settings.localOnlyStatus")}
+                  </span>
+                </div>
+              </div>
 
-          {isSavingAutoDelete && (
-            <p role="status">{t("settings.autoDeleteSaving")}</p>
-          )}
-
-          {autoDelete && (
-            <>
               <div className={styles.cardDivider} />
 
-              <div className={styles.retention}>
-                <h3>{t("settings.retentionTitle")}</h3>
-                <p>{t("settings.retentionBody")}</p>
-
-                {isLoadingProfile && (
-                  <p role="status">{t("settings.retentionLoading")}</p>
-                )}
-
-                {profileError && <p role="alert">{profileError}</p>}
-
-                {saveMessage && <p role="status">{saveMessage}</p>}
-
-                <div className={styles.retentionOptions}>
-                  {retentionOptions.map((hours) => (
-                    <button
-                      type="button"
-                      key={hours}
-                      aria-pressed={retention === hours}
-                      className={`${styles.retentionButton} ${
-                        retention === hours ? styles.retentionSelected : ""
-                      }`}
-                      onClick={() => void handleRetentionChange(hours)}
-                      disabled={
-                        isLoadingProfile ||
-                        isSavingRetention ||
-                        isSavingAutoDelete ||
-                        !user
-                      }
-                    >
-                      {hours === 168
-                        ? t("common.days7")
-                        : t("common.hours", { count: hours })}
-                    </button>
-                  ))}
+              <div className={styles.settingRow}>
+                <div className={styles.settingIcon}>✓</div>
+                <div className={styles.settingContent}>
+                  <h3>{t("settings.exportConsentTitle")}</h3>
+                  <p>{t("settings.exportConsentBody")}</p>
                 </div>
 
-                {isSavingRetention && (
-                  <p role="status">{t("settings.retentionSaving")}</p>
-                )}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={requireConsent}
+                  aria-label={t("settings.exportConsentAria")}
+                  className={`${styles.switch} ${
+                    requireConsent ? styles.switchOn : ""
+                  }`}
+                  onClick={() => void handleConsentChange()}
+                  disabled={isLoadingProfile || isSavingConsent}
+                >
+                  <span />
+                </button>
               </div>
-            </>
-          )}
 
-          {profileError && !autoDelete && <p role="alert">{profileError}</p>}
+              {isSavingConsent && (
+                <p role="status">{t("settings.exportConsentSaving")}</p>
+              )}
 
-          {saveMessage && !autoDelete && <p role="status">{saveMessage}</p>}
-        </div>
-      </section>
+              {consentError && <p role="alert">{consentError}</p>}
 
-      <section className={styles.section}>
-        <div className={styles.sectionHeading}>
-          <span className={styles.sectionIcon}>▤</span>
-          <div>
-            <h2>{t("settings.manageHeading")}</h2>
-            <p>{t("settings.manageSub")}</p>
-          </div>
-        </div>
+              {consentMessage && <p role="status">{consentMessage}</p>}
+            </div>
+          </section>
 
-        <div className={styles.actionCard}>
-          <div className={styles.actionIcon}>↓</div>
-          <div className={styles.actionContent}>
-            <h3>{t("settings.exportTitle")}</h3>
-            <p>{t("settings.exportBody")}</p>
-          </div>
+          <section className={styles.section}>
+            <div className={styles.sectionHeading}>
+              <span className={styles.sectionIcon}>◷</span>
+              <div>
+                <h2>{t("settings.autoDeleteHeading")}</h2>
+                <p>{t("settings.autoDeleteSub")}</p>
+              </div>
+            </div>
 
-          <Link to="/settings/export" className={styles.actionLink}>
-            <span>{t("common.continue")}</span>
-            <span aria-hidden="true">→</span>
-          </Link>
-        </div>
+            <div className={styles.settingsCard}>
+              <div className={styles.settingRow}>
+                <div className={styles.settingIcon}>⌛</div>
+                <div className={styles.settingContent}>
+                  <h3>{t("settings.autoDeleteTitle")}</h3>
+                  <p>{t("settings.autoDeleteBody")}</p>
+                </div>
 
-        <div className={`${styles.actionCard} ${styles.deleteCard}`}>
-          <div className={styles.deleteIcon}>⌫</div>
-          <div className={styles.actionContent}>
-            <h3>{t("settings.deleteTitle")}</h3>
-            <p>{t("settings.deleteBody")}</p>
-          </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={autoDelete}
+                  aria-label={t("settings.autoDeleteAria")}
+                  className={`${styles.switch} ${
+                    autoDelete ? styles.switchOn : ""
+                  }`}
+                  onClick={() => void handleAutoDeleteChange()}
+                  disabled={isLoadingProfile || isSavingAutoDelete}
+                >
+                  <span />
+                </button>
+              </div>
 
-          <Link to="/settings/delete" className={styles.deleteLink}>
-            <span>{t("common.manage")}</span>
-            <span aria-hidden="true">→</span>
-          </Link>
-        </div>
-      </section>
+              {isSavingAutoDelete && (
+                <p role="status">{t("settings.autoDeleteSaving")}</p>
+              )}
 
-      <p className={styles.previewNotice}>{t("settings.previewNotice")}</p>
+              {autoDelete && (
+                <>
+                  <div className={styles.cardDivider} />
+
+                  <div className={styles.retention}>
+                    <h3>{t("settings.retentionTitle")}</h3>
+                    <p>{t("settings.retentionBody")}</p>
+
+                    {isLoadingProfile && (
+                      <p role="status">{t("settings.retentionLoading")}</p>
+                    )}
+
+                    {profileError && <p role="alert">{profileError}</p>}
+
+                    {saveMessage && <p role="status">{saveMessage}</p>}
+
+                    <div className={styles.retentionOptions}>
+                      {retentionOptions.map((hours) => (
+                        <button
+                          type="button"
+                          key={hours}
+                          aria-pressed={retention === hours}
+                          className={`${styles.retentionButton} ${
+                            retention === hours ? styles.retentionSelected : ""
+                          }`}
+                          onClick={() => void handleRetentionChange(hours)}
+                          disabled={
+                            isLoadingProfile ||
+                            isSavingRetention ||
+                            isSavingAutoDelete
+                          }
+                        >
+                          {hours === 168
+                            ? t("common.days7")
+                            : t("common.hours", { count: hours })}
+                        </button>
+                      ))}
+                    </div>
+
+                    {isSavingRetention && (
+                      <p role="status">{t("settings.retentionSaving")}</p>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {profileError && !autoDelete && (
+                <p role="alert">{profileError}</p>
+              )}
+
+              {saveMessage && !autoDelete && (
+                <p role="status">{saveMessage}</p>
+              )}
+            </div>
+          </section>
+
+          <section className={styles.section}>
+            <div className={styles.sectionHeading}>
+              <span className={styles.sectionIcon}>▤</span>
+              <div>
+                <h2>{t("settings.manageHeading")}</h2>
+                <p>{t("settings.manageSub")}</p>
+              </div>
+            </div>
+
+            <div className={styles.actionCard}>
+              <div className={styles.actionIcon}>↓</div>
+              <div className={styles.actionContent}>
+                <h3>{t("settings.exportTitle")}</h3>
+                <p>{t("settings.exportBody")}</p>
+              </div>
+
+              <Link to="/settings/export" className={styles.actionLink}>
+                <span>{t("common.continue")}</span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+
+            <div className={`${styles.actionCard} ${styles.deleteCard}`}>
+              <div className={styles.deleteIcon}>⌫</div>
+              <div className={styles.actionContent}>
+                <h3>{t("settings.deleteTitle")}</h3>
+                <p>{t("settings.deleteBody")}</p>
+              </div>
+
+              <Link to="/settings/delete" className={styles.deleteLink}>
+                <span>{t("common.manage")}</span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+          </section>
+
+          <p className={styles.previewNotice}>{t("settings.previewNotice")}</p>
+        </>
+      )}
     </main>
   );
 }

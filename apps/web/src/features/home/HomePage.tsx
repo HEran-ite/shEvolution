@@ -2,9 +2,11 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { APP_PUBLIC_NAME, WebRoutes } from '@biruh-enat/shared';
+import { useAuth } from '../auth/hooks/useAuth';
 
 export function HomePage() {
   const { t } = useTranslation();
+  const { isAuthenticated } = useAuth();
 
   const tools = [
     {
@@ -46,6 +48,14 @@ export function HomePage() {
           <h1>{t('home.headline')}</h1>
           <p>{t('home.body')}</p>
           <span className="home__lock">🔒 {t('home.inControl')}</span>
+          {!isAuthenticated ? (
+            <p className="home__guest">
+              <Link to={WebRoutes.login} className="home__signin">
+                {t('common.signIn')}
+              </Link>
+              <span> · {t('home.guestHint')}</span>
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -101,6 +111,14 @@ export function HomePage() {
           display: inline-flex; margin-top: 0.75rem; padding: 0.35rem 0.75rem;
           border-radius: 9999px; border: 1px solid var(--color-outline-variant);
           background: #fff; font-size: 0.75rem; font-weight: 600; color: var(--color-primary);
+        }
+        .home__guest {
+          margin: 0.75rem 0 0; font-size: 0.85rem; color: var(--color-muted);
+        }
+        .home__signin {
+          display: inline-flex; align-items: center; padding: 0.35rem 0.85rem;
+          border-radius: 9999px; background: var(--color-primary); color: #fff;
+          text-decoration: none; font-weight: 600; font-size: 0.8rem;
         }
         .home__tools h2 {
           margin: 0 0 0.75rem; font-family: var(--font-display); color: var(--color-primary);

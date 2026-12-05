@@ -52,6 +52,7 @@ const enBase = {
     headline: 'Your space. Your voice. Your safety.',
     body: 'Sister, everything here stays under your control. Nothing is shared, scanned, or sent without your permission.',
     inControl: "You're in control, sister",
+    guestHint: 'Browse freely — sign in only when you want a saved account.',
     toolsHeading: 'Tools made for you',
     foot: '{{name}} — Your space. Your voice. Your safety.',
     tools: {
@@ -75,6 +76,8 @@ const enBase = {
     intro:
       'Sister, you are in control of your information. Choose how your data is stored, exported, and deleted.',
     signInHintDetail: 'to load and save your privacy settings.',
+    guestPrivacyHint:
+      'Language works without an account. Sign in to manage privacy, export, and account settings.',
     privacyBannerTitle: 'Your privacy matters',
     privacyBannerBody:
       'Your personal information deserves care. Come back to these settings whenever you need to.',
@@ -307,6 +310,8 @@ const enBase = {
     welcomeHeading: "Hi sister — you've got this.",
     tagline: 'Your daily assistant. Here when you need me.',
     nothingShared: 'Nothing shared without approval',
+    guestChatHint:
+      'Browsing as a guest — chat is not saved. Sign in to keep an encrypted history on this device.',
     liveTalk: 'Live talk',
     liveTalkOn: '● Live talk on',
     liveTalkTitle: 'Hear replies out loud and talk with the mic',

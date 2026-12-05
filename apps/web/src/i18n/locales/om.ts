@@ -48,6 +48,7 @@ export const om: TranslationDict = {
     headline: 'Iddoo kee. Sagalee kee. Nageenya kee.',
     body: 'Obboleettii, wanti asii hundi to’annoo kee jala jira. Hayyama kee malee waan tokkollee hin qoodamu, hin sakatta’amu, hin ergamu.',
     inControl: 'To’annoo kee jala jirtu, obboleettii',
+    guestHint: 'Bilisaan daawwadhu — akkaawuntii yeroo barbaaddu qofa seeni.',
     toolsHeading: 'Meeshaalee siif qophaa’an',
     foot: '{{name}} — Iddoo kee. Sagalee kee. Nageenya kee.',
     tools: {
@@ -70,6 +71,8 @@ export const om: TranslationDict = {
     title: 'Daataa fi iccitii',
     intro: 'Obboleettii, odeeffannoon kee to’annoo kee jala jira. Daataan kee akkamitti akka kuufamu, ergamu, fi haqamu bulchi.',
     signInHintDetail: '— qindaa’ina iccitii kee fe’uu fi olkaa’uuuf.',
+    guestPrivacyHint:
+      'Afaan akkaawuntii malee ni hojjeta. Iccitii, exportii fi qindaa’ina akkaawuntii bulchuuf seeni.',
     privacyBannerTitle: 'Iccitiin kee barbaachisaa dha',
     privacyBannerBody: 'Odeeffannoon dhuunfaa kee kunuunsa qaba. Yeroo barbaaddu qindaa’ina kana irra deebi’ii ilaali.',
     language: {
@@ -279,6 +282,8 @@ export const om: TranslationDict = {
     welcomeHeading: 'Akkam obboleettii — ni dandeessu.',
     tagline: 'Gargaartuu guyyaa kee. Yeroo barbaaddu as jira.',
     nothingShared: 'Hayyama malee waan tokkollee hin qoodamu',
+    guestChatHint:
+      'Keessummaa taatee fayyadamte — haasawa hin kuufamu. Seeni akka seenaan cuquliisaa meeshaa kana irratti turu.',
     liveTalk: 'Haasa’a kallattii',
     liveTalkOn: '● Haasa’a kallattii banaa dha',
     liveTalkTitle: 'Deebii sagaleedhaan dhagayi; maayikroonii waliin haasa’i',

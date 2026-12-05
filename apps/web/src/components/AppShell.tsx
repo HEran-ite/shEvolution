@@ -90,11 +90,18 @@ export function AppShell() {
 
           <div className="shell__actions">
             {isAuthenticated ? (
-              <NavLink to={WebRoutes.settings} className="shell__account" title={user?.email}>
+              <NavLink
+                to={WebRoutes.settings}
+                className="shell__account"
+                title={user?.email}
+              >
                 {t('common.account')}
               </NavLink>
             ) : (
-              <NavLink to={WebRoutes.login} className="shell__account">
+              <NavLink
+                to={WebRoutes.login}
+                className="shell__account shell__account--signin"
+              >
                 {t('common.signIn')}
               </NavLink>
             )}
@@ -270,7 +277,7 @@ const shellCss = `
   flex-shrink: 0;
 }
 .shell__account {
-  display: none;
+  display: inline-flex;
   height: 2.25rem;
   padding: 0 0.75rem;
   border-radius: var(--radius-full);
@@ -281,9 +288,12 @@ const shellCss = `
   font-size: 0.75rem;
   font-weight: 600;
   align-items: center;
+  white-space: nowrap;
 }
-@media (min-width: 640px) {
-  .shell__account { display: inline-flex; }
+.shell__account--signin {
+  background: var(--color-primary);
+  color: #fff;
+  border-color: transparent;
 }
 .shell__private {
   display: inline-flex;
