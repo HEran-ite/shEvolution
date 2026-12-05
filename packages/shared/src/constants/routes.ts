@@ -8,6 +8,19 @@ export const WebRoutes = {
   sos: '/sos',
   settings: '/settings',
   notes: '/notes',
+  login: '/login',
+  register: '/register',
+  forgotPassword: '/forgot-password',
+  resetPassword: '/reset-password',
+} as const;
+
+/** Nested Evidence Vault paths (Zeni FE-11/12) */
+export const EvidenceRoutes = {
+  root: '/evidence',
+  add: '/evidence/add',
+  pack: '/evidence/pack',
+  detail: (id: string) => `/evidence/${id}`,
+  history: (id: string) => `/evidence/${id}/history`,
 } as const;
 
 /** API path helpers (relative to /api) */
