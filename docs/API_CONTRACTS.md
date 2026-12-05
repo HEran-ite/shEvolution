@@ -16,13 +16,18 @@ Types live in `packages/shared`. Keep this file in sync when routes change.
 
 | Method | Path | Body / query | Response |
 |--------|------|--------------|----------|
-| GET | `/api/oauth/google/start` | — | redirect (PKCE + state) |
-| GET | `/api/oauth/google/callback` | code, state | redirect to app |
-| DELETE | `/api/oauth/google` | — | 204 |
-| POST | `/api/gmail/summary` | — | `{ alerts: GmailAlert[] }` |
+| GET | `/api/oauth/google/status` | Bearer optional | `{ configured, connected, demo, mode, email?, connectedAt?, requiresSignIn }` · `mode`: `demo` \| `oauth` \| null |
+| POST | `/api/oauth/google/begin` | Bearer **required** when configured | `{ url, redirectUri }` · PKCE bound to user; **401** if unsigned; **400** if OAuth not configured |
+| GET | `/api/oauth/google/start` | — | legacy redirect start (prefer `POST /begin`); **400** if not configured |
+| GET | `/api/oauth/google/callback` | code, state | redirect to `WEB_ORIGIN/assistant?gmail=1` (or `?gmail=error`) |
+| POST | `/api/oauth/google/demo` | Bearer optional | demo connect (synthetic alerts; memory-only) |
+| DELETE | `/api/oauth/google` | Bearer optional | 204 · revoke + clear memory/DB |
+| POST | `/api/gmail/summary` | Bearer optional | `{ alerts: GmailAlert[], source?, messageCount?, email? }` · requires connected inbox |
 
 `GmailAlert`: `{ type, date, sender, evidence_snippet?, action }`  
-`type`: `new_signin | password_change | recovery_change | breach_notice | 2fa_change | other`
+`type`: `new_signin | password_change | recovery_change | breach_notice | 2fa_change | other`  
+
+Web builds a **daily email security brief** in the Assistant chat from this summary (client-side; consent first). Real OAuth tokens persist encrypted in `oauth_tokens` (service role + `TOKEN_KMS_KEY`). Demo tokens stay in-memory. Setup: `docs/GMAIL_OAUTH_SETUP.md`.
 
 ## Chat / TTS
 

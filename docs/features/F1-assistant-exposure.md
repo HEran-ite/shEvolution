@@ -13,7 +13,9 @@ Selam posts university, café, workplace TikTok. Exposure Chain shows how fragme
 - Chat list + text + optional mic → `/api/chat` (SSE)
 - Citations like `[Proc. 958/2016 Art. 13]` + fixed disclaimer + EWLA/hotline card
 - TTS ▶ → `POST /api/tts`; cache last 20 clips in memory; speeds 0.75× / 1×
-- Gmail connect (read-only) → alert list; Disconnect
+- Gmail connect (read-only) → alert list + daily brief in chat; Disconnect
+  - Live: sign in → `POST /oauth/google/begin` → Google PKCE → encrypted tokens in `oauth_tokens`
+  - Without Google Cloud env: **Connect demo inbox** (synthetic)
 - Languages: `am` | `om` | `ti` | `en` (~grade-6 reading level, ≤120 words)
 
 ## Exposure Chain must

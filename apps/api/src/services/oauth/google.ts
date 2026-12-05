@@ -5,7 +5,7 @@ import {
   DEMO_USER,
   decryptSecret,
   encryptSecret,
-  getGoogleToken,
+  getGoogleTokenAsync,
   setGoogleToken,
   type StoredGoogleToken,
 } from "./token-store.js";
@@ -98,10 +98,26 @@ async function refreshAccess(refreshToken: string): Promise<TokenResponse> {
   return json;
 }
 
+export async function fetchGoogleAccountEmail(
+  accessToken: string,
+): Promise<string | undefined> {
+  try {
+    const res = await fetch(
+      "https://www.googleapis.com/oauth2/v2/userinfo",
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+    if (!res.ok) return undefined;
+    const json = (await res.json()) as { email?: string };
+    return json.email || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function getValidAccessToken(
   userId = DEMO_USER,
 ): Promise<string | null> {
-  const row = getGoogleToken(userId);
+  const row = await getGoogleTokenAsync(userId);
   if (!row || row.mode !== "oauth" || !row.refreshTokenEnc) return null;
   if (
     row.accessToken &&
@@ -121,36 +137,43 @@ export async function getValidAccessToken(
   return tokens.access_token;
 }
 
-export function saveOAuthTokens(tokens: TokenResponse, email?: string) {
-  const existing = getGoogleToken();
+export async function saveOAuthTokens(
+  tokens: TokenResponse,
+  opts?: { userId?: string; email?: string },
+) {
+  const userId = opts?.userId || DEMO_USER;
+  const existing = await getGoogleTokenAsync(userId);
   if (!tokens.refresh_token && !existing?.refreshTokenEnc) {
-    // First connect must return refresh_token (prompt=consent). Subsequent may omit.
     throw new Error("No refresh_token from Google — reconnect with consent");
   }
   const refreshEnc = tokens.refresh_token
     ? encryptSecret(tokens.refresh_token)
     : existing?.refreshTokenEnc;
+  const email =
+    opts?.email ||
+    existing?.email ||
+    (await fetchGoogleAccountEmail(tokens.access_token));
   setGoogleToken({
-    userId: DEMO_USER,
+    userId,
     mode: "oauth",
     refreshTokenEnc: refreshEnc,
     accessToken: tokens.access_token,
     accessExpiresAt: Date.now() + tokens.expires_in * 1000,
-    email: email || existing?.email,
-    connectedAt: new Date().toISOString(),
+    email,
+    connectedAt: existing?.connectedAt || new Date().toISOString(),
   });
 }
 
-export function connectDemo() {
+export function connectDemo(userId = DEMO_USER) {
   setGoogleToken({
-    userId: DEMO_USER,
+    userId,
     mode: "demo",
     connectedAt: new Date().toISOString(),
   });
 }
 
 export async function revokeGoogleToken(userId = DEMO_USER) {
-  const row = getGoogleToken(userId);
+  const row = await getGoogleTokenAsync(userId);
   if (!row) return;
   try {
     if (row.mode === "oauth" && row.refreshTokenEnc) {
