@@ -54,6 +54,15 @@ npm run dev:web
 Web: http://localhost:5173 · API: http://localhost:8787/api/health  
 Demo assistant UI (static): http://localhost:8787/ and http://localhost:8787/assistant
 
+### Deploy note (Vercel + Render)
+
+- **Vercel** hosts the web app only (no Express).
+- **Render** hosts the API. In Vercel → Settings → Environment Variables set:
+  - `VITE_API_BASE` = `https://<your-render-service>.onrender.com/api`
+  - `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` as needed  
+  Then **redeploy** (Vite bakes env in at build time).
+- On Render set `WEB_ORIGIN` to your Vercel URL and keep `GEMINI_API_KEY` set. Health check: `/api/health`.
+
 ## Story spine (demo)
 
 1. **Prevention** — Exposure Chain + assistant + Gmail alerts  
