@@ -1,7 +1,18 @@
-import { ApiRoutes, type ApiErrorBody } from '@biruh-enat/shared';
+import {
+  ApiRoutes,
+  type ApiErrorBody,
+  type GmailAlert,
+} from '@biruh-enat/shared';
 import { supabase, supabaseConfigured } from './supabase';
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? '/api';
+export type { GmailAlert };
+
+/**
+ * Local: Vite proxies `/api` → Express.
+ * Vercel: keep `/api` (Edge proxy in /api/[...path].ts → Render via API_PROXY_TARGET).
+ * Optional override: VITE_API_BASE=https://your-api.onrender.com/api
+ */
+const API_BASE = (import.meta.env.VITE_API_BASE ?? '/api').replace(/\/$/, '');
 
 let accessToken: string | null = null;
 
@@ -69,7 +80,17 @@ export async function apiFetch<T>(
   if (bearer) headers.set('Authorization', `Bearer ${bearer}`);
   else headers.delete('Authorization');
 
-  const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError(503, {
+      code: 'NETWORK',
+      message:
+        'Could not reach the API. On Vercel set API_PROXY_TARGET to your Render origin, then redeploy.',
+      details: null,
+    });
+  }
   if (!res.ok) {
     let payload: unknown = null;
     try {
@@ -79,14 +100,19 @@ export async function apiFetch<T>(
     }
     throw new ApiError(
       res.status,
-      normalizeError(res.status, payload, res.statusText),
+      normalizeError(res.status, payload, res.statusText || 'Request failed'),
     );
   }
 
   if (res.status === 204) return undefined as T;
   const contentType = res.headers.get('content-type') ?? '';
   if (contentType.includes('application/json')) return res.json() as Promise<T>;
-  return res as unknown as T;
+  throw new ApiError(502, {
+    code: 'BAD_RESPONSE',
+    message:
+      'API returned a non-JSON response. Check API_PROXY_TARGET / VITE_API_BASE points at your Render API.',
+    details: null,
+  });
 }
 
 export type ChatCitation = {
@@ -118,6 +144,7 @@ export type EvidenceMeta = {
   fileName: string;
   mime: string;
   sha256: string;
+  chainHash?: string;
   deviceTime?: string;
   receivedAt: string;
   sizeBytes?: number;
@@ -129,10 +156,12 @@ export function listEvidence() {
 }
 
 export function uploadEvidence(fd: FormData) {
-  return apiFetch<{ id: string; sha256: string; receivedAt: string }>(
-    ApiRoutes.evidence,
-    { method: 'POST', body: fd },
-  );
+  return apiFetch<{
+    id: string;
+    sha256: string;
+    chainHash?: string;
+    receivedAt: string;
+  }>(ApiRoutes.evidence, { method: 'POST', body: fd });
 }
 
 export function getEvidenceBlob(id: string) {
@@ -187,7 +216,7 @@ export type EvidencePackSummary = {
 export function postEvidenceSummary(body: {
   itemIds: string[];
   userNotes?: string;
-  metadata: Array<Record<string, unknown>>;
+  metadata?: Array<Record<string, unknown>>;
 }) {
   return apiFetch<EvidencePackSummary>(ApiRoutes.evidenceSummary, {
     method: 'POST',
@@ -195,16 +224,22 @@ export function postEvidenceSummary(body: {
   });
 }
 
-export function listCustody() {
+export function listCustody(evidenceId?: string) {
+  const q = evidenceId
+    ? `?evidenceId=${encodeURIComponent(evidenceId)}`
+    : '';
   return apiFetch<{
     entries: Array<{
+      id?: string;
+      userId?: string;
       evidenceId: string;
       ts: string;
       action: string;
+      actor?: string;
       prevHash: string;
       entryHash: string;
     }>;
-  }>(ApiRoutes.custody);
+  }>(`${ApiRoutes.custody}${q}`);
 }
 
 export function markEvidenceExported(itemIds: string[]) {
@@ -221,20 +256,8 @@ export type GmailOAuthStatus = {
   mode: 'demo' | 'oauth' | null;
   email?: string | null;
   connectedAt?: string | null;
-};
-
-export type GmailAlert = {
-  type:
-    | 'new_signin'
-    | 'password_change'
-    | 'recovery_change'
-    | 'breach_notice'
-    | '2fa_change'
-    | 'other';
-  date: string;
-  sender: string;
-  evidence_snippet?: string;
-  action: string;
+  /** True when Google OAuth is wired but she is not signed in to Daily Notes. */
+  requiresSignIn?: boolean;
 };
 
 export function getGmailOAuthStatus() {
@@ -259,13 +282,22 @@ export function postGmailSummary() {
     alerts: GmailAlert[];
     source?: string;
     messageCount?: number;
+    email?: string | null;
   }>(ApiRoutes.gmailSummary, {
     method: 'POST',
     body: '{}',
   });
 }
 
-/** Full browser navigation URL for Google OAuth start (not XHR). */
+/** Start real Google OAuth (requires signed-in Supabase session). */
+export function beginGmailOAuth() {
+  return apiFetch<{ url: string; redirectUri: string }>(
+    ApiRoutes.oauthGoogleBegin,
+    { method: 'POST', body: '{}' },
+  );
+}
+
+/** Full browser navigation URL for legacy OAuth start (not XHR). */
 export function gmailOAuthStartUrl() {
   const base = import.meta.env.VITE_API_BASE ?? '/api';
   return `${base}${ApiRoutes.oauthGoogleStart}`;
@@ -281,6 +313,7 @@ export type ExposureIngestResponse = {
 
 export type ExposureJobResult = {
   batchId: string;
+  expiresAt?: string;
   chain: {
     fragments: Array<{
       id: string;

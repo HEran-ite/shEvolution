@@ -44,11 +44,65 @@ export const CitationSchema = z.object({
   url: z.string().url().or(z.string()),
 });
 
+export const EvidenceSourceSchema = z.enum([
+  'upload',
+  'screenshot',
+  'recording',
+  'export',
+]);
+
 export const EvidenceUploadMetaSchema = z.object({
   sha256: z.string().length(64),
   deviceTime: z.string(),
   mime: z.string(),
-  source: z.enum(['upload', 'screenshot', 'recording', 'export']),
+  source: EvidenceSourceSchema,
+});
+
+export const EvidenceMetadataSchema = z.object({
+  id: z.string(),
+  fileName: z.string(),
+  mime: z.string(),
+  sha256: z.string(),
+  chainHash: z.string().optional(),
+  deviceTime: z.string().optional(),
+  receivedAt: z.string(),
+  sizeBytes: z.number().optional(),
+  source: EvidenceSourceSchema,
+});
+
+export const CustodyActionSchema = z.enum([
+  'added',
+  'viewed',
+  'exported',
+  'shared',
+  'scanned',
+]);
+
+export const CustodyEntrySchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  evidenceId: z.string(),
+  action: CustodyActionSchema,
+  actor: z.string(),
+  ts: z.string(),
+  prevHash: z.string(),
+  entryHash: z.string(),
+});
+
+export const EvidenceUploadResponseSchema = z.object({
+  id: z.string(),
+  sha256: z.string(),
+  chainHash: z.string().optional(),
+  receivedAt: z.string(),
+});
+
+export const CustodyListResponseSchema = z.object({
+  entries: z.array(CustodyEntrySchema),
+});
+
+export const CustodyVerificationSchema = z.object({
+  ok: z.boolean(),
+  brokenAt: z.string().nullable().optional(),
 });
 
 export const TakedownChannelSchema = z.object({
@@ -67,6 +121,12 @@ export type JobResponse = z.infer<typeof JobResponseSchema>;
 export type GmailAlert = z.infer<typeof GmailAlertSchema>;
 export type ChatRequest = z.infer<typeof ChatRequestSchema>;
 export type Citation = z.infer<typeof CitationSchema>;
+export type EvidenceSource = z.infer<typeof EvidenceSourceSchema>;
 export type EvidenceUploadMeta = z.infer<typeof EvidenceUploadMetaSchema>;
+export type EvidenceMetadata = z.infer<typeof EvidenceMetadataSchema>;
+export type CustodyAction = z.infer<typeof CustodyActionSchema>;
+export type CustodyEntry = z.infer<typeof CustodyEntrySchema>;
+export type EvidenceUploadResponse = z.infer<typeof EvidenceUploadResponseSchema>;
+export type CustodyListResponse = z.infer<typeof CustodyListResponseSchema>;
 export type TakedownChannel = z.infer<typeof TakedownChannelSchema>;
 export type AlertRequest = z.infer<typeof AlertRequestSchema>;

@@ -13,3 +13,4 @@ coverage/
 *.tsbuildinfo
 .idea/
 .vscode/*.local.json
+apps/web/.env.vercel.local

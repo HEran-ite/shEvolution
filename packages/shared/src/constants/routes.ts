@@ -17,12 +17,22 @@ export const WebRoutes = {
   notes: '/notes',
 } as const;
 
+/** Nested Evidence Vault paths (Zeni FE-11/12) */
+export const EvidenceRoutes = {
+  root: '/evidence',
+  add: '/evidence/add',
+  pack: '/evidence/pack',
+  detail: (id: string) => `/evidence/${id}`,
+  history: (id: string) => `/evidence/${id}/history`,
+} as const;
+
 /** API path helpers (relative to /api) */
 export const ApiRoutes = {
   health: '/health',
   chat: '/chat',
   tts: '/tts',
   oauthGoogleStart: '/oauth/google/start',
+  oauthGoogleBegin: '/oauth/google/begin',
   oauthGoogleCallback: '/oauth/google/callback',
   oauthGoogleStatus: '/oauth/google/status',
   oauthGoogleDemo: '/oauth/google/demo',

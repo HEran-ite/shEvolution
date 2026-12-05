@@ -27,14 +27,29 @@ export function QuickExitButton() {
       title="Quick hide"
       onClick={exitNow}
     >
-      <span aria-hidden>👁‍🗨</span>
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <path d="M3 3 21 21" />
+        <path d="M10.6 10.7a3 3 0 0 0 4.1 4.3" />
+        <path d="M9.4 5.5A9.8 9.8 0 0 1 12 5c5 0 8.5 4.3 9.7 6.2a1.2 1.2 0 0 1 0 1.3c-.5.8-1.5 2.1-2.9 3.3" />
+        <path d="M6.1 6.2C4.3 7.5 3 9.2 2.3 10.4a1.2 1.2 0 0 0 0 1.3C3.5 13.7 7 18 12 18c1.1 0 2.1-.2 3-.5" />
+      </svg>
       <style>{`
         .quick-exit {
           width: 2.5rem;
           height: 2.5rem;
           border-radius: 9999px;
-          border: 1px solid var(--color-outline-variant);
-          background: var(--color-surface-low);
+          border: 1px solid color-mix(in srgb, var(--color-outline-variant) 80%, transparent);
+          background: color-mix(in srgb, var(--color-surface-lowest) 90%, transparent);
           color: var(--color-muted);
           display: inline-flex;
           align-items: center;
@@ -42,11 +57,16 @@ export function QuickExitButton() {
           line-height: 1;
           font-size: 1.05rem;
           flex-shrink: 0;
+          box-shadow: var(--shadow-sm);
+          transition: background 160ms ease, color 160ms ease, transform 160ms ease;
           -webkit-tap-highlight-color: transparent;
         }
         .quick-exit:hover {
           background: var(--color-lavender);
           color: var(--color-primary);
+        }
+        .quick-exit:active {
+          transform: scale(0.95);
         }
       `}</style>
     </button>

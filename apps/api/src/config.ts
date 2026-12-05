@@ -14,6 +14,13 @@ function req(name: string, fallback = ""): string {
 export const config = {
   port: Number(process.env.PORT || 8787),
   demoMode: (process.env.DEMO_MODE || "true").toLowerCase() === "true",
+  /**
+   * When false (default), reject exposure sources `url` and `screenshots`.
+   * Only owner ZIP export + Demo profile are allowed — anti-stalking.
+   */
+  enableUnverifiedSources:
+    (process.env.ENABLE_UNVERIFIED_SOURCES || "false").toLowerCase() ===
+    "true",
   gemini: {
     apiKey: req("GEMINI_API_KEY"),
     /** Free-tier Flash-Lite — higher RPD for demos (~500/day). */
@@ -50,9 +57,19 @@ export const config = {
   },
 } as const;
 
+function isRealGoogleCredential(value: string): boolean {
+  const v = value.trim();
+  if (!v) return false;
+  if (/^PASTE/i.test(v)) return false;
+  if (/^YOUR[_-]/i.test(v)) return false;
+  if (v.includes("example") || v.includes("changeme")) return false;
+  return true;
+}
+
 export function googleOAuthConfigured(): boolean {
-  return Boolean(
-    config.googleOAuth.clientId && config.googleOAuth.clientSecret,
+  return (
+    isRealGoogleCredential(config.googleOAuth.clientId) &&
+    isRealGoogleCredential(config.googleOAuth.clientSecret)
   );
 }
 
