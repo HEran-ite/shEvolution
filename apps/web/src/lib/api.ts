@@ -1,7 +1,23 @@
 import { ApiRoutes, type ApiErrorBody } from '@biruh-enat/shared';
 import { supabase, supabaseConfigured } from './supabase';
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? '/api';
+/**
+ * In local Vite, `/api` is proxied to the Express API.
+ * On Vercel (static only) you MUST set VITE_API_BASE to the Render API origin + `/api`
+ * e.g. https://your-api.onrender.com/api
+ */
+const API_BASE = (import.meta.env.VITE_API_BASE ?? '/api').replace(/\/$/, '');
+
+function apiMisconfiguredMessage(): string | null {
+  if (typeof window === 'undefined') return null;
+  const host = window.location.hostname;
+  const isLocal = host === 'localhost' || host === '127.0.0.1';
+  const pointsAtSameOrigin = API_BASE === '/api' || API_BASE.startsWith('/');
+  if (!isLocal && pointsAtSameOrigin) {
+    return 'Chat API is not configured for this deploy. Set VITE_API_BASE on Vercel to your Render URL ending in /api, then redeploy.';
+  }
+  return null;
+}
 
 let accessToken: string | null = null;
 
@@ -69,7 +85,27 @@ export async function apiFetch<T>(
   if (bearer) headers.set('Authorization', `Bearer ${bearer}`);
   else headers.delete('Authorization');
 
-  const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  const misconfig = apiMisconfiguredMessage();
+  if (misconfig && path === '/chat') {
+    throw new ApiError(503, {
+      code: 'API_NOT_CONFIGURED',
+      message: misconfig,
+      details: null,
+    });
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError(503, {
+      code: 'NETWORK',
+      message:
+        misconfig ||
+        'Could not reach the API. Check that the Render service is up and VITE_API_BASE is correct.',
+      details: null,
+    });
+  }
   if (!res.ok) {
     let payload: unknown = null;
     try {
@@ -79,14 +115,24 @@ export async function apiFetch<T>(
     }
     throw new ApiError(
       res.status,
-      normalizeError(res.status, payload, res.statusText),
+      normalizeError(
+        res.status,
+        payload,
+        misconfig || res.statusText || 'Request failed',
+      ),
     );
   }
 
   if (res.status === 204) return undefined as T;
   const contentType = res.headers.get('content-type') ?? '';
   if (contentType.includes('application/json')) return res.json() as Promise<T>;
-  return res as unknown as T;
+  throw new ApiError(502, {
+    code: 'BAD_RESPONSE',
+    message:
+      misconfig ||
+      'API returned a non-JSON response. Set VITE_API_BASE to your Render API URL ending in /api.',
+    details: null,
+  });
 }
 
 export type ChatCitation = {

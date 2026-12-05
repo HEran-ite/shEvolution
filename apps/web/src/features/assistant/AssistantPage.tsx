@@ -648,7 +648,9 @@ export function AssistantPage() {
           },
         ],
       });
-      const reply = res.reply || '(empty)';
+      const reply =
+        (typeof res.reply === 'string' ? res.reply.trim() : '') ||
+        'I could not generate a reply. Please try again in a moment.';
       setHistory((h) => [...h, { role: 'assistant', content: reply }]);
       setItems((prev) => [
         ...prev,
