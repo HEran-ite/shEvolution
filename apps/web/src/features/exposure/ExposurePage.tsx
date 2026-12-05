@@ -4,6 +4,7 @@
  * List fallback under 400px. Synthetic Selam data for Demo profile.
  */
 import { useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   analyzeExposure,
   ingestExposure,
@@ -13,10 +14,6 @@ import {
 } from '../../lib/api';
 import {
   DEMO_NODES,
-  FILTERS,
-  PRIVACY_STEPS,
-  SOURCE_OPTIONS,
-  consentLabelFor,
   type GraphFilter,
   type GraphNode,
   type SourceKind,
@@ -31,12 +28,89 @@ import { chainToNodes, pickDefaultNodeId } from './mapChain';
 import './exposure.css';
 
 export function ExposurePage() {
+  const { t } = useTranslation();
   const [source, setSource] = useState<SourceKind>('demo');
   const [consent, setConsent] = useState(true);
   const [mapped, setMapped] = useState(false);
   const [filter, setFilter] = useState<GraphFilter>('all');
   const [selectedId, setSelectedId] = useState('identity');
   const [consentError, setConsentError] = useState<string | null>(null);
+
+  const sourceOptions: Array<{
+    id: SourceKind;
+    title: string;
+    subtitle: string;
+  }> = [
+    {
+      id: 'export',
+      title: t('exposure.sourceExport'),
+      subtitle: t('exposure.sourceExportSub'),
+    },
+    {
+      id: 'screenshots',
+      title: t('exposure.sourceScreenshots'),
+      subtitle: t('exposure.sourceScreenshotsSub'),
+    },
+    {
+      id: 'url',
+      title: t('exposure.sourceUrl'),
+      subtitle: t('exposure.sourceUrlSub'),
+    },
+    {
+      id: 'demo',
+      title: t('exposure.sourceDemo'),
+      subtitle: t('exposure.sourceDemoSub'),
+    },
+  ];
+
+  const filters: Array<{ id: GraphFilter; label: string }> = [
+    { id: 'all', label: t('exposure.filterAll') },
+    { id: 'post', label: t('exposure.filterPosts') },
+    { id: 'location', label: t('exposure.filterLocation') },
+    { id: 'routine', label: t('exposure.filterRoutine') },
+    { id: 'workplace', label: t('exposure.filterWorkplace') },
+  ];
+
+  const privacySteps = [
+    {
+      id: 'location-tags',
+      title: t('exposure.stepLocationTitle'),
+      body: t('exposure.stepLocationBody'),
+      glyph: 'location' as const,
+    },
+    {
+      id: 'profile',
+      title: t('exposure.stepProfileTitle'),
+      body: t('exposure.stepProfileBody'),
+      glyph: 'workplace' as const,
+    },
+    {
+      id: 'old-posts',
+      title: t('exposure.stepOldPostsTitle'),
+      body: t('exposure.stepOldPostsBody'),
+      glyph: 'post' as const,
+    },
+    {
+      id: 'routine',
+      title: t('exposure.stepRoutineTitle'),
+      body: t('exposure.stepRoutineBody'),
+      glyph: 'routine' as const,
+    },
+  ];
+
+  function consentLabelFor(kind: SourceKind): string {
+    switch (kind) {
+      case 'export':
+        return t('exposure.consentExport');
+      case 'screenshots':
+        return t('exposure.consentScreenshots');
+      case 'url':
+        return t('exposure.consentUrl');
+      case 'demo':
+      default:
+        return t('exposure.consentDemo');
+    }
+  }
   const [fixStatus, setFixStatus] = useState<'open' | 'fixed' | 'dismissed'>(
     'open',
   );
@@ -65,30 +139,28 @@ export function ExposurePage() {
 
   async function onMap() {
     if (!consent) {
-      setConsentError(
-        'Please check the permission box above before mapping the chain.',
-      );
+      setConsentError(t('exposure.needConsent'));
       return;
     }
 
     if (source === 'screenshots' && files.length === 0) {
-      setConsentError('Choose at least one screenshot (JPEG/PNG/WebP).');
+      setConsentError(t('exposure.needScreenshots'));
       fileRef.current?.click();
       return;
     }
     if (source === 'export' && files.length === 0) {
-      setConsentError('Choose a ZIP export file first.');
+      setConsentError(t('exposure.needZip'));
       fileRef.current?.click();
       return;
     }
     if (source === 'url' && !postUrl.trim()) {
-      setConsentError('Paste a public post URL first.');
+      setConsentError(t('exposure.needUrl'));
       return;
     }
 
     setConsentError(null);
     setBusy(true);
-    setStatusLine('Preparing batch…');
+    setStatusLine(t('exposure.preparing'));
     setFixStatus('open');
 
     try {
@@ -178,23 +250,20 @@ export function ExposurePage() {
     <section className="exposure" aria-labelledby="exposure-heading">
       <header className="exposure__intro">
         <div>
-          <p className="exposure__tagline">Gentle awareness, never fear</p>
-          <h1 id="exposure-heading">Small details can tell a bigger story.</h1>
+          <p className="exposure__tagline">{t('exposure.tagline')}</p>
+          <h1 id="exposure-heading">{t('exposure.heading')}</h1>
         </div>
         <span className="exposure__chip exposure__chip--privacy">
           <IconShield />
-          Analyzes only what you select
+          {t('exposure.chipPrivacy')}
         </span>
       </header>
 
       <section className="exposure__panel" aria-labelledby="input-heading">
         <div className="exposure__panel-head">
           <div>
-            <h2 id="input-heading">Choose what to review</h2>
-            <p>
-              Select a source below. Nothing is processed until you confirm
-              permission.
-            </p>
+            <h2 id="input-heading">{t('exposure.chooseHeading')}</h2>
+            <p>{t('exposure.chooseBody')}</p>
           </div>
           <div className="exposure__panel-tools">
             <span className="exposure__tool-chip">
@@ -209,14 +278,14 @@ export function ExposurePage() {
               >
                 <path d="M4 6h16M7 12h10M10 18h4" strokeLinecap="round" />
               </svg>
-              Select Information
+              {t('exposure.selectInfo')}
             </span>
-            <span className="exposure__demo-badge">Demo mode</span>
+            <span className="exposure__demo-badge">{t('exposure.demoMode')}</span>
           </div>
         </div>
 
         <div className="exposure__sources" role="list">
-          {SOURCE_OPTIONS.map((opt) => (
+          {sourceOptions.map((opt) => (
             <button
               key={opt.id}
               type="button"
@@ -249,17 +318,17 @@ export function ExposurePage() {
             />
             <p>
               {files.length
-                ? `${files.length} file${files.length === 1 ? '' : 's'} selected`
+                ? t('exposure.filesSelected', { count: files.length })
                 : source === 'export'
-                  ? 'Choose a ZIP export (≤200 MB for demo: keep small).'
-                  : 'Choose up to 30 screenshots (JPEG/PNG/WebP).'}
+                  ? t('exposure.chooseZip')
+                  : t('exposure.chooseScreenshots')}
             </p>
           </div>
         )}
 
         {source === 'url' && (
           <label className="exposure__url-row">
-            <span>Public post URL</span>
+            <span>{t('exposure.publicUrlLabel')}</span>
             <input
               type="url"
               placeholder="https://…"
@@ -288,7 +357,7 @@ export function ExposurePage() {
             disabled={busy}
           >
             <IconHub />
-            {busy ? 'Mapping…' : 'Map Exposure Chain'}
+            {busy ? t('exposure.mapping') : t('exposure.mapChain')}
           </button>
         </div>
         {consentError ? <p className="exposure__hint">{consentError}</p> : null}
@@ -296,15 +365,15 @@ export function ExposurePage() {
       </section>
 
       {mapped && selected ? (
-        <section className="exposure__stage" aria-label="Exposure results">
+        <section className="exposure__stage" aria-label={t('exposure.resultsAria')}>
           <div className="exposure__graph-card">
             <div className="exposure__toolbar">
               <div
                 className="exposure__filters"
                 role="group"
-                aria-label="Filter board pins"
+                aria-label={t('exposure.filterAria')}
               >
-                {FILTERS.map((f) => (
+                {filters.map((f) => (
                   <button
                     key={f.id}
                     type="button"
@@ -324,15 +393,17 @@ export function ExposurePage() {
                   setFixStatus('open');
                 }}
               >
-                Reset view
+                {t('exposure.resetView')}
               </button>
             </div>
 
             <div className="exposure__board">
               <div className="exposure__board-frame" aria-hidden />
               <div className="exposure__board-head">
-                <h2>Pin any clue — see how the story connects</h2>
-                <span className="exposure__fictional">Fictional vision board</span>
+                <h2>{t('exposure.boardHeading')}</h2>
+                <span className="exposure__fictional">
+                  {t('exposure.fictionalBoard')}
+                </span>
               </div>
 
               <svg
@@ -413,7 +484,7 @@ export function ExposurePage() {
               </div>
             </div>
 
-            <div className="exposure__list" aria-label="Exposure clues list">
+            <div className="exposure__list" aria-label={t('exposure.listAria')}>
               {nodes.filter(nodeVisible).map((node) => (
                 <button
                   key={node.id}
@@ -437,7 +508,7 @@ export function ExposurePage() {
 
           <aside className="exposure__insight" aria-labelledby="insight-heading">
             <div className="exposure__insight-head">
-              <h2 id="insight-heading">Insight detail</h2>
+              <h2 id="insight-heading">{t('exposure.insightDetail')}</h2>
               <span
                 className={`exposure__risk is-${selected.insight.riskLevel}`}
               >
@@ -446,17 +517,21 @@ export function ExposurePage() {
             </div>
 
             <div className="exposure__block">
-              <span className="exposure__block-label">What could be inferred</span>
+              <span className="exposure__block-label">
+                {t('exposure.inferredLabel')}
+              </span>
               <p>{selected.insight.inferred}</p>
             </div>
 
             <div className="exposure__why">
-              <span>Why the connection matters</span>
+              <span>{t('exposure.whyLabel')}</span>
               <p>{selected.insight.why}</p>
             </div>
 
             <div className="exposure__block exposure__block--fix">
-              <span className="exposure__block-label">Suggested improvement</span>
+              <span className="exposure__block-label">
+                {t('exposure.fixLabel')}
+              </span>
               <p>{selected.insight.fix}</p>
             </div>
 
@@ -467,7 +542,9 @@ export function ExposurePage() {
                 disabled={fixStatus === 'fixed'}
                 onClick={() => markInference('fixed')}
               >
-                {fixStatus === 'fixed' ? 'Marked done' : 'Done'}
+                {fixStatus === 'fixed'
+                  ? t('exposure.markedDone')
+                  : t('exposure.done')}
               </button>
               <button
                 type="button"
@@ -475,24 +552,23 @@ export function ExposurePage() {
                 disabled={fixStatus === 'dismissed'}
                 onClick={() => markInference('dismissed')}
               >
-                {fixStatus === 'dismissed' ? 'Dismissed' : 'Not relevant'}
+                {fixStatus === 'dismissed'
+                  ? t('exposure.dismissed')
+                  : t('exposure.notRelevant')}
               </button>
             </div>
           </aside>
         </section>
       ) : (
-        <p className="exposure__empty">
-          Choose a source, give permission, then tap Map Exposure Chain to pin
-          clues on the board — fictional demo data only.
-        </p>
+        <p className="exposure__empty">{t('exposure.empty')}</p>
       )}
 
       <section aria-labelledby="mitigation-heading">
         <div className="exposure__steps-head">
-          <h2 id="mitigation-heading">Gentle privacy steps</h2>
+          <h2 id="mitigation-heading">{t('exposure.stepsHeading')}</h2>
         </div>
         <div className="exposure__steps">
-          {PRIVACY_STEPS.map((step) => (
+          {privacySteps.map((step) => (
             <details key={step.id} className="exposure__step">
               <summary>
                 <span className="exposure__step-title">

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/hooks/useAuth";
 import {
   getMyProfile,
@@ -8,9 +9,11 @@ import {
   updateMyExportConsent,
 } from "./services/profile.service";
 import { AccountSettingsSection } from "./AccountSettingsSection";
+import { LanguageSettingsSection } from "./LanguageSettingsSection";
 import styles from "./Settings.module.css";
 
 export function SettingsPage() {
+  const { t } = useTranslation();
   const { user } = useAuth();
 
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
@@ -30,13 +33,12 @@ export function SettingsPage() {
 
   const retentionOptions = [24, 48, 72, 168];
 
-  // Load the signed-in user's saved profile.
   useEffect(() => {
     let active = true;
 
     async function loadProfile() {
       if (!user) {
-        setProfileError("Please sign in to access your privacy settings.");
+        setProfileError(t("settings.needSignIn"));
         setIsLoadingProfile(false);
         return;
       }
@@ -59,7 +61,7 @@ export function SettingsPage() {
         console.error("Failed to load privacy settings:", error);
 
         if (active) {
-          setProfileError("Could not load your saved privacy settings.");
+          setProfileError(t("settings.loadError"));
         }
       } finally {
         if (active) {
@@ -73,9 +75,8 @@ export function SettingsPage() {
     return () => {
       active = false;
     };
-  }, [user?.id]);
+  }, [user?.id, t]);
 
-  // Save a new retention period to Supabase.
   async function handleRetentionChange(hours: number) {
     try {
       setIsSavingRetention(true);
@@ -85,19 +86,15 @@ export function SettingsPage() {
       await updateMyRetentionHours(hours);
 
       setRetention(hours);
-      setSaveMessage("Retention period saved successfully.");
+      setSaveMessage(t("settings.retentionSaved"));
     } catch (error) {
       console.error("Failed to save retention period:", error);
-
-      setProfileError(
-        "Could not save your retention period. Please try again.",
-      );
+      setProfileError(t("settings.retentionError"));
     } finally {
       setIsSavingRetention(false);
     }
   }
 
-  // Save the auto-delete switch to Supabase.
   async function handleAutoDeleteChange() {
     const newValue = !autoDelete;
 
@@ -109,19 +106,15 @@ export function SettingsPage() {
       await updateMyAutoDeleteEnabled(newValue);
 
       setAutoDelete(newValue);
-      setSaveMessage("Automatic deletion preference saved successfully.");
+      setSaveMessage(t("settings.autoDeleteSaved"));
     } catch (error) {
       console.error("Failed to save auto-delete preference:", error);
-
-      setProfileError(
-        "Could not save your automatic deletion preference. Please try again.",
-      );
+      setProfileError(t("settings.autoDeleteError"));
     } finally {
       setIsSavingAutoDelete(false);
     }
   }
 
-  // Save the export consent switch to Supabase.
   async function handleConsentChange() {
     const newValue = !requireConsent;
 
@@ -133,13 +126,10 @@ export function SettingsPage() {
       await updateMyExportConsent(newValue);
 
       setRequireConsent(newValue);
-      setConsentMessage("Export consent preference saved successfully.");
+      setConsentMessage(t("settings.exportConsentSaved"));
     } catch (error) {
       console.error("Failed to save export consent preference:", error);
-
-      setConsentError(
-        "Could not save your export consent preference. Please try again.",
-      );
+      setConsentError(t("settings.exportConsentError"));
     } finally {
       setIsSavingConsent(false);
     }
@@ -148,40 +138,35 @@ export function SettingsPage() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <div className={styles.eyebrow}>YOUR ACCOUNT</div>
-        <h1>Data &amp; Privacy</h1>
-        <p>
-          You are in control of your information. Manage how your data is
-          stored, exported, and deleted.
-        </p>
+        <div className={styles.eyebrow}>{t("settings.eyebrow")}</div>
+        <h1>{t("settings.title")}</h1>
+        <p>{t("settings.intro")}</p>
         {!user ? (
           <p role="status">
-            <Link to="/login">Sign in</Link> to load and save privacy settings.
+            <Link to="/login">{t("common.signIn")}</Link>{" "}
+            {t("settings.signInHintDetail")}
           </p>
         ) : null}
       </header>
 
-      {/* Account information and security */}
       <AccountSettingsSection />
+
+      <LanguageSettingsSection />
 
       <section className={styles.privacyBanner}>
         <div className={styles.bannerIcon}>♧</div>
         <div>
-          <h2>Your privacy matters</h2>
-          <p>
-            Your personal information deserves care. Review these settings
-            whenever you need to.
-          </p>
+          <h2>{t("settings.privacyBannerTitle")}</h2>
+          <p>{t("settings.privacyBannerBody")}</p>
         </div>
       </section>
 
-      {/* Storage and privacy settings */}
       <section className={styles.section}>
         <div className={styles.sectionHeading}>
           <span className={styles.sectionIcon}>◈</span>
           <div>
-            <h2>Storage &amp; privacy</h2>
-            <p>Choose how your information is handled.</p>
+            <h2>{t("settings.storageHeading")}</h2>
+            <p>{t("settings.storageSub")}</p>
           </div>
         </div>
 
@@ -189,11 +174,11 @@ export function SettingsPage() {
           <div className={styles.settingRow}>
             <div className={styles.settingIcon}>▣</div>
             <div className={styles.settingContent}>
-              <h3>Local-only storage</h3>
-              <p>
-                Keep sensitive information on your device whenever supported.
-              </p>
-              <span className={styles.statusLabel}>Not configured yet</span>
+              <h3>{t("settings.localOnlyTitle")}</h3>
+              <p>{t("settings.localOnlyBody")}</p>
+              <span className={styles.statusLabel}>
+                {t("settings.localOnlyStatus")}
+              </span>
             </div>
           </div>
 
@@ -202,15 +187,15 @@ export function SettingsPage() {
           <div className={styles.settingRow}>
             <div className={styles.settingIcon}>✓</div>
             <div className={styles.settingContent}>
-              <h3>Consent before data export</h3>
-              <p>Require your confirmation before preparing an export.</p>
+              <h3>{t("settings.exportConsentTitle")}</h3>
+              <p>{t("settings.exportConsentBody")}</p>
             </div>
 
             <button
               type="button"
               role="switch"
               aria-checked={requireConsent}
-              aria-label="Require consent before data export"
+              aria-label={t("settings.exportConsentAria")}
               className={`${styles.switch} ${
                 requireConsent ? styles.switchOn : ""
               }`}
@@ -222,7 +207,7 @@ export function SettingsPage() {
           </div>
 
           {isSavingConsent && (
-            <p role="status">Saving export consent preference...</p>
+            <p role="status">{t("settings.exportConsentSaving")}</p>
           )}
 
           {consentError && <p role="alert">{consentError}</p>}
@@ -231,13 +216,12 @@ export function SettingsPage() {
         </div>
       </section>
 
-      {/* Automatic deletion settings */}
       <section className={styles.section}>
         <div className={styles.sectionHeading}>
           <span className={styles.sectionIcon}>◷</span>
           <div>
-            <h2>Automatic deletion</h2>
-            <p>Choose how long temporary information is retained.</p>
+            <h2>{t("settings.autoDeleteHeading")}</h2>
+            <p>{t("settings.autoDeleteSub")}</p>
           </div>
         </div>
 
@@ -245,18 +229,15 @@ export function SettingsPage() {
           <div className={styles.settingRow}>
             <div className={styles.settingIcon}>⌛</div>
             <div className={styles.settingContent}>
-              <h3>Auto-delete information</h3>
-              <p>
-                Automatically remove eligible temporary data after your selected
-                period.
-              </p>
+              <h3>{t("settings.autoDeleteTitle")}</h3>
+              <p>{t("settings.autoDeleteBody")}</p>
             </div>
 
             <button
               type="button"
               role="switch"
               aria-checked={autoDelete}
-              aria-label="Enable automatic deletion"
+              aria-label={t("settings.autoDeleteAria")}
               className={`${styles.switch} ${
                 autoDelete ? styles.switchOn : ""
               }`}
@@ -268,7 +249,7 @@ export function SettingsPage() {
           </div>
 
           {isSavingAutoDelete && (
-            <p role="status">Saving automatic deletion preference...</p>
+            <p role="status">{t("settings.autoDeleteSaving")}</p>
           )}
 
           {autoDelete && (
@@ -276,11 +257,11 @@ export function SettingsPage() {
               <div className={styles.cardDivider} />
 
               <div className={styles.retention}>
-                <h3>Retention period</h3>
-                <p>Choose when eligible temporary data should expire.</p>
+                <h3>{t("settings.retentionTitle")}</h3>
+                <p>{t("settings.retentionBody")}</p>
 
                 {isLoadingProfile && (
-                  <p role="status">Loading your saved preferences...</p>
+                  <p role="status">{t("settings.retentionLoading")}</p>
                 )}
 
                 {profileError && <p role="alert">{profileError}</p>}
@@ -304,13 +285,15 @@ export function SettingsPage() {
                         !user
                       }
                     >
-                      {hours === 168 ? "7 days" : `${hours} hours`}
+                      {hours === 168
+                        ? t("common.days7")
+                        : t("common.hours", { count: hours })}
                     </button>
                   ))}
                 </div>
 
                 {isSavingRetention && (
-                  <p role="status">Saving your preference...</p>
+                  <p role="status">{t("settings.retentionSaving")}</p>
                 )}
               </div>
             </>
@@ -322,25 +305,24 @@ export function SettingsPage() {
         </div>
       </section>
 
-      {/* Export and deletion links */}
       <section className={styles.section}>
         <div className={styles.sectionHeading}>
           <span className={styles.sectionIcon}>▤</span>
           <div>
-            <h2>Manage your data</h2>
-            <p>Access, download, or permanently remove your information.</p>
+            <h2>{t("settings.manageHeading")}</h2>
+            <p>{t("settings.manageSub")}</p>
           </div>
         </div>
 
         <div className={styles.actionCard}>
           <div className={styles.actionIcon}>↓</div>
           <div className={styles.actionContent}>
-            <h3>Export my data</h3>
-            <p>Request a copy of your personal information.</p>
+            <h3>{t("settings.exportTitle")}</h3>
+            <p>{t("settings.exportBody")}</p>
           </div>
 
           <Link to="/settings/export" className={styles.actionLink}>
-            <span>Continue</span>
+            <span>{t("common.continue")}</span>
             <span aria-hidden="true">→</span>
           </Link>
         </div>
@@ -348,22 +330,18 @@ export function SettingsPage() {
         <div className={`${styles.actionCard} ${styles.deleteCard}`}>
           <div className={styles.deleteIcon}>⌫</div>
           <div className={styles.actionContent}>
-            <h3>Delete my data</h3>
-            <p>Permanently remove selected information from your account.</p>
+            <h3>{t("settings.deleteTitle")}</h3>
+            <p>{t("settings.deleteBody")}</p>
           </div>
 
           <Link to="/settings/delete" className={styles.deleteLink}>
-            <span>Manage</span>
+            <span>{t("common.manage")}</span>
             <span aria-hidden="true">→</span>
           </Link>
         </div>
       </section>
 
-      <p className={styles.previewNotice}>
-        Your retention period, automatic deletion preference, and export consent
-        preference are saved to your account. Other privacy controls are still a
-        preview and are not yet saved.
-      </p>
+      <p className={styles.previewNotice}>{t("settings.previewNotice")}</p>
     </main>
   );
 }

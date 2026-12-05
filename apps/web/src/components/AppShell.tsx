@@ -1,35 +1,38 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { APP_PUBLIC_NAME, WebRoutes } from '@biruh-enat/shared';
 import { useAuth } from '../features/auth/hooks/useAuth';
 import { QuickExitButton } from './QuickExitButton';
 
-const primaryNav = [
-  { to: WebRoutes.home, label: 'Home' },
-  { to: WebRoutes.assistant, label: 'Assistant' },
-  { to: WebRoutes.exposure, label: 'Exposure' },
-  { to: WebRoutes.evidence, label: 'Evidence' },
-  { to: WebRoutes.settings, label: 'Settings' },
-];
-
-const mobileNav = [
-  { to: WebRoutes.home, label: 'Home', icon: '⌂' },
-  { to: WebRoutes.assistant, label: 'Assistant', icon: '✦' },
-  { to: WebRoutes.exposure, label: 'Exposure', icon: '◎' },
-  { to: WebRoutes.evidence, label: 'Evidence', icon: '▣' },
-  { to: WebRoutes.settings, label: 'Settings', icon: '⚙' },
-];
-
 export function AppShell() {
+  const { t } = useTranslation();
   const { pathname } = useLocation();
   const { isAuthenticated, user } = useAuth();
   const onAssistant = pathname.startsWith(WebRoutes.assistant);
   const onExposure = pathname.startsWith(WebRoutes.exposure);
+
+  const primaryNav = [
+    { to: WebRoutes.home, label: t('nav.home') },
+    { to: WebRoutes.assistant, label: t('nav.assistant') },
+    { to: WebRoutes.exposure, label: t('nav.exposure') },
+    { to: WebRoutes.evidence, label: t('nav.evidence') },
+    { to: WebRoutes.settings, label: t('nav.settings') },
+  ];
+
+  const mobileNav = [
+    { to: WebRoutes.home, label: t('nav.home'), icon: '⌂' },
+    { to: WebRoutes.assistant, label: t('nav.assistant'), icon: '✦' },
+    { to: WebRoutes.exposure, label: t('nav.exposure'), icon: '◎' },
+    { to: WebRoutes.evidence, label: t('nav.evidence'), icon: '▣' },
+    { to: WebRoutes.settings, label: t('nav.settings'), icon: '⚙' },
+  ];
+
   const contextual =
     onAssistant || onExposure
       ? {
-          title: onAssistant ? 'Your AI companion' : 'Your Exposure Chain',
-          subtitle: onExposure ? 'See what your public information might reveal.' : null,
-          status: onAssistant ? 'Ready' : 'Private',
+          title: onAssistant ? t('shell.aiCompanion') : t('shell.exposureChain'),
+          subtitle: onExposure ? t('shell.exposureSub') : null,
+          status: onAssistant ? t('shell.ready') : t('common.private'),
         }
       : null;
 
@@ -40,7 +43,11 @@ export function AppShell() {
           <div className="shell__brand">
             {contextual ? (
               <>
-                <NavLink to={WebRoutes.home} className="shell__back" aria-label="Back to Home">
+                <NavLink
+                  to={WebRoutes.home}
+                  className="shell__back"
+                  aria-label={t('shell.backHome')}
+                >
                   ←
                 </NavLink>
                 <div className="shell__titles">
@@ -84,15 +91,15 @@ export function AppShell() {
           <div className="shell__actions">
             {isAuthenticated ? (
               <NavLink to={WebRoutes.settings} className="shell__account" title={user?.email}>
-                Account
+                {t('common.account')}
               </NavLink>
             ) : (
               <NavLink to={WebRoutes.login} className="shell__account">
-                Sign in
+                {t('common.signIn')}
               </NavLink>
             )}
             <span className="shell__private" role="status">
-              <span aria-hidden>🔒</span> Private
+              <span aria-hidden>🔒</span> {t('common.private')}
             </span>
             <QuickExitButton />
           </div>

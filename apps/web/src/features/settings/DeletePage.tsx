@@ -1,38 +1,29 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import styles from "./DeletePage.module.css";
 
-const deletionCategories = [
-  {
-    id: "profile",
-    icon: "♙",
-    title: "Profile & preferences",
-    description: "Your profile information and account preferences.",
-  },
-  {
-    id: "evidence",
-    icon: "▣",
-    title: "Evidence vault",
-    description: "Your saved evidence records and associated files.",
-  },
-  {
-    id: "contacts",
-    icon: "♡",
-    title: "Trusted contacts",
-    description: "The trusted contacts saved in your account.",
-  },
-  {
-    id: "chats",
-    icon: "☰",
-    title: "Assistant chat history",
-    description: "Your conversations with the safety assistant.",
-  },
-] as const;
+const categoryIds = ["profile", "evidence", "contacts", "chats"] as const;
 
 export function DeletePage() {
+  const { t } = useTranslation();
   const [selected, setSelected] = useState<string[]>([]);
   const [deleteAll, setDeleteAll] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+
+  const deletionCategories = categoryIds.map((id) => ({
+    id,
+    icon:
+      id === "profile"
+        ? "♙"
+        : id === "evidence"
+          ? "▣"
+          : id === "contacts"
+            ? "♡"
+            : "☰",
+    title: t(`deletePage.${id}Title`),
+    description: t(`deletePage.${id}Desc`),
+  }));
 
   function toggleCategory(id: string) {
     setDeleteAll(false);
@@ -51,16 +42,13 @@ export function DeletePage() {
   return (
     <main className={styles.page}>
       <Link to="/settings" className={styles.backLink}>
-        <span aria-hidden="true">←</span> Back to Data &amp; Privacy
+        <span aria-hidden="true">←</span> {t("deletePage.backLink")}
       </Link>
 
       <header className={styles.header}>
-        <div className={styles.eyebrow}>ACCOUNT CONTROL</div>
-        <h1>Delete my data</h1>
-        <p>
-          You have the right to remove your information. Choose what you want
-          deleted from your account.
-        </p>
+        <div className={styles.eyebrow}>{t("deletePage.eyebrow")}</div>
+        <h1>{t("deletePage.title")}</h1>
+        <p>{t("deletePage.intro")}</p>
       </header>
 
       <section className={styles.warningBanner}>
@@ -68,18 +56,15 @@ export function DeletePage() {
           !
         </span>
         <div>
-          <h2>This action may be permanent</h2>
-          <p>
-            Deleted information may not be recoverable. Please review your
-            selections carefully before proceeding.
-          </p>
+          <h2>{t("deletePage.warningTitle")}</h2>
+          <p>{t("deletePage.warningBody")}</p>
         </div>
       </section>
 
       <section className={styles.section}>
-        <h2>Choose what to delete</h2>
+        <h2>{t("deletePage.chooseHeading")}</h2>
         <p className={styles.sectionDescription}>
-          Select individual categories or choose to delete everything.
+          {t("deletePage.chooseBody")}
         </p>
 
         <div className={styles.categoryList}>
@@ -107,7 +92,9 @@ export function DeletePage() {
                   checked={checked}
                   disabled={deleteAll}
                   onChange={() => toggleCategory(category.id)}
-                  aria-label={`Delete ${category.title}`}
+                  aria-label={t("deletePage.deleteAria", {
+                    title: category.title,
+                  })}
                 />
               </label>
             );
@@ -118,17 +105,14 @@ export function DeletePage() {
       <label className={styles.deleteAllCard}>
         <input type="checkbox" checked={deleteAll} onChange={toggleDeleteAll} />
         <span>
-          <strong>Delete all my data</strong>
-          <span>Select all account information for permanent deletion.</span>
+          <strong>{t("deletePage.deleteAllTitle")}</strong>
+          <span>{t("deletePage.deleteAllBody")}</span>
         </span>
       </label>
 
       <section className={styles.confirmCard}>
-        <h2>Confirm your request</h2>
-        <p>
-          I understand that deleting this information may be permanent and that
-          I may lose access to the selected records.
-        </p>
+        <h2>{t("deletePage.confirmHeading")}</h2>
+        <p>{t("deletePage.confirmBody")}</p>
 
         <label className={styles.confirmLabel}>
           <input
@@ -136,32 +120,26 @@ export function DeletePage() {
             checked={confirmed}
             onChange={(event) => setConfirmed(event.target.checked)}
           />
-          I understand and want to proceed with my deletion request.
+          {t("deletePage.confirmCheckbox")}
         </label>
       </section>
 
       <section className={styles.notice}>
-        <strong>Deletion service not yet available</strong>
-        <p>
-          This is currently a user-interface preview. No information will be
-          deleted until a secure, authenticated deletion service is implemented
-          and verified.
-        </p>
+        <strong>{t("deletePage.noticeTitle")}</strong>
+        <p>{t("deletePage.noticeBody")}</p>
       </section>
 
       <button
         type="button"
         className={styles.deleteButton}
         disabled={!confirmed || (!deleteAll && selected.length === 0)}
-        title="The secure deletion service has not been implemented yet."
+        title={t("deletePage.notImplementedTitle")}
       >
-        Delete selected data
+        {t("deletePage.deleteBtn")}
         <span aria-hidden="true">→</span>
       </button>
 
-      <p className={styles.footerNote}>
-        Your data remains unchanged while this preview is in use.
-      </p>
+      <p className={styles.footerNote}>{t("deletePage.footerNote")}</p>
     </main>
   );
 }

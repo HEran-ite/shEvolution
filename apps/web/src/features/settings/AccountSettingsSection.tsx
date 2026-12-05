@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { WebRoutes } from "@biruh-enat/shared";
 import { useAuth } from "../auth/hooks/useAuth";
 import styles from "./AccountSettingsSection.module.css";
 
 export function AccountSettingsSection() {
+  const { t } = useTranslation();
   const { user, updatePassword, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -21,12 +23,12 @@ export function AccountSettingsSection() {
     setMessage("");
 
     if (password.length < 8) {
-      setError("Your password must contain at least 8 characters.");
+      setError(t("account.passwordTooShort"));
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("The passwords do not match.");
+      setError(t("account.passwordMismatch"));
       return;
     }
 
@@ -35,13 +37,11 @@ export function AccountSettingsSection() {
       await updatePassword(password);
       setPassword("");
       setConfirmPassword("");
-      setMessage("Your password was updated successfully.");
+      setMessage(t("account.passwordUpdated"));
     } catch (err) {
       console.error("Password update failed:", err);
       setError(
-        err instanceof Error
-          ? err.message
-          : "Could not update your password. Please try again.",
+        err instanceof Error ? err.message : t("account.passwordError"),
       );
     } finally {
       setIsSaving(false);
@@ -58,7 +58,7 @@ export function AccountSettingsSection() {
       navigate(WebRoutes.login);
     } catch (err) {
       console.error("Sign-out failed:", err);
-      setError("Could not sign out. Please try again.");
+      setError(t("account.signOutError"));
       setIsLoggingOut(false);
     }
   }
@@ -68,46 +68,46 @@ export function AccountSettingsSection() {
       <div className={styles.heading}>
         <span className={styles.icon}>♙</span>
         <div>
-          <h2>Account information</h2>
-          <p>Manage your account details and security.</p>
+          <h2>{t("account.heading")}</h2>
+          <p>{t("account.sub")}</p>
         </div>
       </div>
 
       <div className={styles.card}>
         <div className={styles.accountRow}>
-          <span className={styles.label}>Display name</span>
-          <strong>{user?.fullName || "Not provided"}</strong>
+          <span className={styles.label}>{t("account.displayName")}</span>
+          <strong>{user?.fullName || t("account.notProvided")}</strong>
         </div>
 
         <div className={styles.divider} />
 
         <div className={styles.accountRow}>
-          <span className={styles.label}>Email address</span>
-          <strong>{user?.email || "Not available"}</strong>
+          <span className={styles.label}>{t("account.email")}</span>
+          <strong>{user?.email || t("account.notAvailable")}</strong>
         </div>
 
         <div className={styles.divider} />
 
         <div className={styles.accountRow}>
-          <span className={styles.label}>Account ID</span>
+          <span className={styles.label}>{t("account.accountId")}</span>
           <span className={styles.accountId}>
-            {user?.id || "Not available"}
+            {user?.id || t("account.notAvailable")}
           </span>
         </div>
       </div>
 
       <div className={styles.card}>
-        <h3>Change password</h3>
-        <p>Choose a new password for your account.</p>
+        <h3>{t("account.changePassword")}</h3>
+        <p>{t("account.changePasswordHint")}</p>
 
         <form onSubmit={handlePasswordChange} className={styles.form}>
           <label>
-            New password
+            {t("account.newPassword")}
             <input
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              placeholder="Enter a new password"
+              placeholder={t("account.passwordPlaceholder")}
               autoComplete="new-password"
               minLength={8}
               required
@@ -116,12 +116,12 @@ export function AccountSettingsSection() {
           </label>
 
           <label>
-            Confirm new password
+            {t("account.confirmPassword")}
             <input
               type="password"
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
-              placeholder="Enter the password again"
+              placeholder={t("account.confirmPlaceholder")}
               autoComplete="new-password"
               minLength={8}
               required
@@ -130,7 +130,7 @@ export function AccountSettingsSection() {
           </label>
 
           <button type="submit" disabled={isSaving || !user}>
-            {isSaving ? "Updating..." : "Update password"}
+            {isSaving ? t("account.updating") : t("account.updatePassword")}
           </button>
         </form>
       </div>
@@ -148,15 +148,15 @@ export function AccountSettingsSection() {
 
       <div className={styles.signOutCard}>
         <div>
-          <h3>Sign out</h3>
-          <p>Sign out of your Biruh-Enat account.</p>
+          <h3>{t("account.signOutTitle")}</h3>
+          <p>{t("account.signOutBody")}</p>
         </div>
         <button
           type="button"
           onClick={() => void handleLogout()}
           disabled={isLoggingOut || !user}
         >
-          {isLoggingOut ? "Signing out..." : "Sign out"}
+          {isLoggingOut ? t("account.signingOut") : t("account.signOut")}
         </button>
       </div>
     </section>

@@ -1,70 +1,68 @@
 /** Owner: Zeni — FE shell home */
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { APP_PUBLIC_NAME, WebRoutes } from '@biruh-enat/shared';
 
-const tools = [
-  {
-    to: WebRoutes.assistant,
-    title: 'Talk to your AI companion',
-    body: 'Ask about digital safety, your rights, or evidence.',
-    cta: 'Open Assistant',
-  },
-  {
-    to: WebRoutes.exposure,
-    title: 'Exposure Chain',
-    body: 'See how public posts can reveal more than intended.',
-    cta: 'Explore',
-  },
-  {
-    to: WebRoutes.evidence,
-    title: 'Evidence Vault',
-    body: 'Encrypted screenshots and court-ready packs.',
-    cta: 'Open vault',
-  },
-  {
-    to: WebRoutes.scan,
-    title: 'Scan & Report',
-    body: 'Prepare takedown help for harmful content.',
-    cta: 'Review',
-  },
-];
-
 export function HomePage() {
+  const { t } = useTranslation();
+
+  const tools = [
+    {
+      to: WebRoutes.assistant,
+      title: t('home.tools.assistantTitle'),
+      body: t('home.tools.assistantBody'),
+      cta: t('home.tools.assistantCta'),
+    },
+    {
+      to: WebRoutes.exposure,
+      title: t('home.tools.exposureTitle'),
+      body: t('home.tools.exposureBody'),
+      cta: t('home.tools.exposureCta'),
+    },
+    {
+      to: WebRoutes.evidence,
+      title: t('home.tools.evidenceTitle'),
+      body: t('home.tools.evidenceBody'),
+      cta: t('home.tools.evidenceCta'),
+    },
+    {
+      to: WebRoutes.scan,
+      title: t('home.tools.scanTitle'),
+      body: t('home.tools.scanBody'),
+      cta: t('home.tools.scanCta'),
+    },
+  ];
+
   return (
     <section className="home">
       <div className="home__hero">
-        <Link to={WebRoutes.assistant} className="home__orb" aria-label="Talk to AI Assistant">
+        <Link to={WebRoutes.assistant} className="home__orb" aria-label={t('home.orbAria')}>
           <span aria-hidden>✦</span>
-          <strong>Daily Notes AI</strong>
-          <em>Tap to chat</em>
+          <strong>{t('home.orbTitle')}</strong>
+          <em>{t('home.orbTap')}</em>
         </Link>
         <div className="home__copy">
-          <p className="home__hello">Hi sister!</p>
-          <h1>Your space. Your voice. Your safety.</h1>
-          <p>
-            Everything here stays under your control. Nothing is shared, scanned,
-            or sent without your permission.
-          </p>
-          <span className="home__lock">🔒 You&apos;re in control</span>
+          <p className="home__hello">{t('home.hello')}</p>
+          <h1>{t('home.headline')}</h1>
+          <p>{t('home.body')}</p>
+          <span className="home__lock">🔒 {t('home.inControl')}</span>
         </div>
       </div>
 
       <div className="home__tools">
-        <h2>Explore your tools</h2>
+        <h2>{t('home.toolsHeading')}</h2>
         <div className="home__grid">
-          {tools.map((t) => (
-            <Link key={t.to} to={t.to} className="home__card">
-              <h3>{t.title}</h3>
-              <p>{t.body}</p>
-              <span>{t.cta} →</span>
+          {tools.map((tool) => (
+            <Link key={tool.to} to={tool.to} className="home__card">
+              <h3>{tool.title}</h3>
+              <p>{tool.body}</p>
+              <span>{tool.cta} →</span>
             </Link>
           ))}
         </div>
       </div>
 
-      <p className="home__foot">
-        {APP_PUBLIC_NAME} — Your space. Your voice. Your safety.
-      </p>
+      <p className="home__foot">{t('home.foot', { name: APP_PUBLIC_NAME })}</p>
 
       <style>{`
         .home { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }

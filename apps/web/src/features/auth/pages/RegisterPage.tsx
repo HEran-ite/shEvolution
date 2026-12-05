@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { AuthLayout } from "../components/AuthLayout";
 import { useAuth } from "../hooks/useAuth";
 import styles from "./RegisterPage.module.css";
 
 export function RegisterPage() {
+  const { t } = useTranslation();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -20,17 +22,17 @@ export function RegisterPage() {
     setError("");
 
     if (!fullName.trim() || !email.trim() || !password || !confirmPassword) {
-      setError("Please complete all fields.");
+      setError(t("auth.completeFields"));
       return;
     }
 
     if (password.length < 8) {
-      setError("Your password must be at least 8 characters long.");
+      setError(t("auth.passwordTooShort"));
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("Your passwords do not match.");
+      setError(t("auth.passwordMismatch"));
       return;
     }
 
@@ -44,22 +46,19 @@ export function RegisterPage() {
       if (hasSession) {
         navigate("/", {
           state: {
-            message: "Your account has been created successfully.",
+            message: t("auth.accountCreated"),
           },
         });
       } else {
         navigate("/login", {
           state: {
-            message:
-              "Account created! Please check your email to confirm your account before signing in.",
+            message: t("auth.confirmEmailFirst"),
           },
         });
       }
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to create your account. Please try again.",
+        err instanceof Error ? err.message : t("auth.registerFailed"),
       );
     }
   };
@@ -68,9 +67,9 @@ export function RegisterPage() {
     <AuthLayout>
       <div className={styles.register}>
         <div className={styles.heading}>
-          <span className={styles.welcome}>GET STARTED</span>
-          <h2>Create your account</h2>
-          <p>Join Daily Notes and take control of your digital safety.</p>
+          <span className={styles.welcome}>{t("auth.getStarted")}</span>
+          <h2>{t("auth.registerTitle")}</h2>
+          <p>{t("auth.registerBody")}</p>
         </div>
 
         <form className={styles.form} onSubmit={handleSubmit}>
@@ -81,11 +80,11 @@ export function RegisterPage() {
           )}
 
           <div className={styles.field}>
-            <label htmlFor="fullName">Full name</label>
+            <label htmlFor="fullName">{t("auth.fullName")}</label>
             <input
               id="fullName"
               type="text"
-              placeholder="Enter your full name"
+              placeholder={t("auth.fullNamePlaceholder")}
               value={fullName}
               onChange={(event) => setFullName(event.target.value)}
               autoComplete="name"
@@ -94,11 +93,11 @@ export function RegisterPage() {
           </div>
 
           <div className={styles.field}>
-            <label htmlFor="email">Email address</label>
+            <label htmlFor="email">{t("auth.email")}</label>
             <input
               id="email"
               type="email"
-              placeholder="Enter your email address"
+              placeholder={t("auth.emailPlaceholder")}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               autoComplete="email"
@@ -107,12 +106,12 @@ export function RegisterPage() {
           </div>
 
           <div className={styles.field}>
-            <label htmlFor="password">Password</label>
+            <label htmlFor="password">{t("auth.password")}</label>
             <div className={styles.passwordInput}>
               <input
                 id="password"
                 type={showPassword ? "text" : "password"}
-                placeholder="Create a password"
+                placeholder={t("auth.createPasswordPlaceholder")}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete="new-password"
@@ -122,22 +121,24 @@ export function RegisterPage() {
                 type="button"
                 className={styles.showPassword}
                 onClick={() => setShowPassword((current) => !current)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-label={
+                  showPassword ? t("auth.hidePassword") : t("auth.showPassword")
+                }
               >
-                {showPassword ? "Hide" : "Show"}
+                {showPassword ? t("common.hide") : t("common.show")}
               </button>
             </div>
-            <span className={styles.helperText}>
-              Use at least 8 characters.
-            </span>
+            <span className={styles.helperText}>{t("auth.passwordHint")}</span>
           </div>
 
           <div className={styles.field}>
-            <label htmlFor="confirmPassword">Confirm password</label>
+            <label htmlFor="confirmPassword">
+              {t("auth.confirmPasswordLabel")}
+            </label>
             <input
               id="confirmPassword"
               type={showPassword ? "text" : "password"}
-              placeholder="Enter your password again"
+              placeholder={t("auth.confirmPasswordPlaceholder")}
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
               autoComplete="new-password"
@@ -150,19 +151,16 @@ export function RegisterPage() {
             className={styles.submitButton}
             disabled={isLoading}
           >
-            {isLoading ? "Creating account..." : "Create account"}
+            {isLoading ? t("auth.creatingAccount") : t("auth.createAccountBtn")}
           </button>
         </form>
 
         <div className={styles.loginPrompt}>
-          <span>Already have an account?</span>
-          <Link to="/login">Sign in</Link>
+          <span>{t("auth.haveAccount")}</span>
+          <Link to="/login">{t("common.signIn")}</Link>
         </div>
 
-        <p className={styles.securityNote}>
-          Your safety and privacy matter. Your information should always remain
-          protected.
-        </p>
+        <p className={styles.securityNote}>{t("auth.registerSecurityNote")}</p>
       </div>
     </AuthLayout>
   );
