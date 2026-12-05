@@ -6,8 +6,8 @@ import {
   NavIconEvidence,
   NavIconExposure,
   NavIconHome,
-  NavIconScan,
   NavIconSettings,
+  NavIconStopNcii,
   NavIconSync,
 } from './NavIcons';
 
@@ -16,7 +16,7 @@ const primaryNav = [
   { to: WebRoutes.assistant, label: 'Assistant' },
   { to: WebRoutes.exposure, label: 'Exposure' },
   { to: WebRoutes.evidence, label: 'Evidence' },
-  { to: WebRoutes.scan, label: 'Scan' },
+  { to: WebRoutes.stopncii, label: 'StopNCII' },
   { to: WebRoutes.sos, label: 'Sync' },
   { to: WebRoutes.settings, label: 'Settings' },
 ];
@@ -26,7 +26,7 @@ const mobileNav = [
   { to: WebRoutes.assistant, label: 'Assistant', Icon: NavIconAssistant },
   { to: WebRoutes.exposure, label: 'Exposure', Icon: NavIconExposure },
   { to: WebRoutes.evidence, label: 'Evidence', Icon: NavIconEvidence },
-  { to: WebRoutes.scan, label: 'Scan', Icon: NavIconScan },
+  { to: WebRoutes.stopncii, label: 'StopNCII', Icon: NavIconStopNcii },
   { to: WebRoutes.sos, label: 'Sync', Icon: NavIconSync },
   { to: WebRoutes.settings, label: 'Settings', Icon: NavIconSettings },
 ];

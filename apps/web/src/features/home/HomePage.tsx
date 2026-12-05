@@ -22,12 +22,6 @@ const tools = [
     cta: 'Open vault',
   },
   {
-    to: WebRoutes.scan,
-    title: 'Scan & Report',
-    body: 'Prepare takedown help for harmful content.',
-    cta: 'Review',
-  },
-  {
     to: WebRoutes.stopncii,
     title: 'StopNCII Guide',
     body: 'Step-by-step help to protect intimate images on stopncii.org.',
