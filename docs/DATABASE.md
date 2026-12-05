@@ -7,7 +7,7 @@ Migrations live in `supabase/migrations/` as numbered SQL files. Never “fix”
 ## Tables
 
 ### profiles
-`id uuid PK = auth.users.id` · `alias` · `lang` · `auto_delete_hours int default 24` · `created_at`
+`id uuid PK = auth.users.id` · `alias` · `lang` · `auto_delete_hours int default 24` · `auto_delete_enabled bool default true` · `require_export_consent bool default true` · `created_at`
 
 ### trusted_contacts
 `id` · `user_id` · `name_enc` · `phone_enc` · `channel` (`sms`|`ussd`) · max 5 per user (enforce in API)

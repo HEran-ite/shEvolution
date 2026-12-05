@@ -7,6 +7,12 @@ export const WebRoutes = {
   scan: '/scan',
   sos: '/sos',
   settings: '/settings',
+  settingsExport: '/settings/export',
+  settingsDelete: '/settings/delete',
+  login: '/login',
+  register: '/register',
+  forgotPassword: '/forgot-password',
+  resetPassword: '/reset-password',
   notes: '/notes',
 } as const;
 
@@ -36,6 +42,7 @@ export const ApiRoutes = {
   alert: '/alert',
   ussd: '/ussd',
   me: '/me',
+  privacyExport: '/privacy/export',
 } as const;
 
 export const APP_PUBLIC_NAME = 'Daily Notes';

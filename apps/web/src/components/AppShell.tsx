@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { APP_PUBLIC_NAME, WebRoutes } from '@biruh-enat/shared';
+import { useAuth } from '../features/auth/hooks/useAuth';
 import { QuickExitButton } from './QuickExitButton';
 
 const primaryNav = [
@@ -20,6 +21,7 @@ const mobileNav = [
 
 export function AppShell() {
   const { pathname } = useLocation();
+  const { isAuthenticated, user } = useAuth();
   const onAssistant = pathname.startsWith(WebRoutes.assistant);
   const onExposure = pathname.startsWith(WebRoutes.exposure);
   const contextual =
@@ -80,6 +82,15 @@ export function AppShell() {
           </nav>
 
           <div className="shell__actions">
+            {isAuthenticated ? (
+              <NavLink to={WebRoutes.settings} className="shell__account" title={user?.email}>
+                Account
+              </NavLink>
+            ) : (
+              <NavLink to={WebRoutes.login} className="shell__account">
+                Sign in
+              </NavLink>
+            )}
             <span className="shell__private" role="status">
               <span aria-hidden>🔒</span> Private
             </span>
@@ -250,6 +261,22 @@ const shellCss = `
   align-items: center;
   gap: var(--space-2);
   flex-shrink: 0;
+}
+.shell__account {
+  display: none;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-outline-variant);
+  background: var(--color-surface-lowest);
+  color: var(--color-primary);
+  text-decoration: none;
+  font-size: 0.75rem;
+  font-weight: 600;
+  align-items: center;
+}
+@media (min-width: 640px) {
+  .shell__account { display: inline-flex; }
 }
 .shell__private {
   display: inline-flex;

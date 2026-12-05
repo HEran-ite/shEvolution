@@ -9,10 +9,20 @@ import { ScanPage } from './features/scan/ScanPage';
 import { SosPage } from './features/sos/SosPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { NotesPage } from './features/notes/NotesPage';
+import { LoginPage } from './features/auth/pages/LoginPage';
+import { RegisterPage } from './features/auth/pages/RegisterPage';
+import { ForgotPasswordPage } from './features/auth/pages/ForgotPasswordPage';
+import { ResetPasswordPage } from './features/auth/pages/ResetPasswordPage';
+import { ExportPage } from './features/settings/ExportPage';
+import { DeletePage } from './features/settings/DeletePage';
 
 export function App() {
   return (
     <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route element={<AppShell />}>
         <Route path={WebRoutes.home} element={<HomePage />} />
         <Route path={WebRoutes.assistant} element={<AssistantPage />} />
@@ -22,6 +32,8 @@ export function App() {
         <Route path={WebRoutes.sos} element={<SosPage />} />
         <Route path={WebRoutes.settings} element={<SettingsPage />} />
       </Route>
+      <Route path="/settings/export" element={<ExportPage />} />
+      <Route path="/settings/delete" element={<DeletePage />} />
       <Route path={WebRoutes.notes} element={<NotesPage />} />
     </Routes>
   );
