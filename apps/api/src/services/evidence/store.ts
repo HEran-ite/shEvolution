@@ -42,6 +42,40 @@ export type VaultPersistence = "supabase" | "memory";
 const memoryItems = new Map<string, EvidenceItem>();
 const memoryCustody: CustodyEntry[] = [];
 
+/**
+ * Once we learn the vault migration is missing on this Supabase project,
+ * stay on in-memory mode so signed-in demos do not 500 (local has no
+ * service role → already memory; prod with service role needs the SQL).
+ */
+let vaultSchemaOk: boolean | null = null;
+
+function isMissingVaultSchemaError(err: unknown): boolean {
+  const msg =
+    typeof err === "object" && err && "message" in err
+      ? String((err as { message?: unknown }).message ?? "")
+      : err instanceof Error
+        ? err.message
+        : String(err ?? "");
+  const code =
+    typeof err === "object" && err && "code" in err
+      ? String((err as { code?: unknown }).code ?? "")
+      : "";
+  return (
+    code === "PGRST205" ||
+    /Could not find the table ['"]?public\.(evidence_items|custody_log)/i.test(
+      msg,
+    ) ||
+    /relation ['"]?public\.(evidence_items|custody_log)['"]? does not exist/i.test(
+      msg,
+    ) ||
+    /append_custody_entry/i.test(msg)
+  );
+}
+
+function markVaultSchemaMissing() {
+  vaultSchemaOk = false;
+}
+
 function sha256Hex(input: string): string {
   return createHash("sha256").update(input, "utf8").digest("hex");
 }
@@ -64,6 +98,7 @@ function isUuid(value: string): boolean {
 
 /** Durable vault only when service role is configured and user id is a real UUID. */
 export function shouldPersistDurable(userId: string): boolean {
+  if (vaultSchemaOk === false) return false;
   return vaultPersistenceEnabled() && isUuid(userId);
 }
 
@@ -74,8 +109,9 @@ export function persistenceModeFor(userId: string): VaultPersistence {
 /** Why the vault is memory vs supabase — for honest UI banners. */
 export function persistenceReasonFor(
   userId: string,
-): "supabase" | "anonymous" | "no_service_role" {
+): "supabase" | "anonymous" | "no_service_role" | "schema_missing" {
   if (shouldPersistDurable(userId)) return "supabase";
+  if (vaultSchemaOk === false) return "schema_missing";
   if (!vaultPersistenceEnabled()) return "no_service_role";
   return "anonymous";
 }
@@ -208,7 +244,7 @@ export async function addEvidenceItem(input: {
   const source = input.source || "screenshot";
   const fileName = input.fileName || "evidence.bin";
 
-  if (!shouldPersistDurable(userId)) {
+  const saveInMemory = () => {
     const item: EvidenceItem = {
       id: `ev_${Date.now().toString(36)}_${randomUUID().slice(0, 8)}`,
       userId,
@@ -230,7 +266,11 @@ export async function addEvidenceItem(input: {
       action: "added",
       evidenceSha256: sha256,
     });
-    return { item, custody, persistence: "memory" };
+    return { item, custody, persistence: "memory" as const };
+  };
+
+  if (!shouldPersistDurable(userId)) {
+    return saveInMemory();
   }
 
   if (!supabaseAdmin) throw new Error("Vault storage is not configured");
@@ -246,6 +286,13 @@ export async function addEvidenceItem(input: {
       upsert: false,
     });
   if (uploadError) {
+    if (
+      isMissingVaultSchemaError(uploadError) ||
+      /Bucket not found|NoSuchBucket/i.test(uploadError.message || "")
+    ) {
+      markVaultSchemaMissing();
+      return saveInMemory();
+    }
     throw new Error(uploadError.message || "Failed to store encrypted blob");
   }
 
@@ -267,6 +314,10 @@ export async function addEvidenceItem(input: {
 
   if (insertError) {
     await supabaseAdmin.storage.from("vault").remove([storagePath]);
+    if (isMissingVaultSchemaError(insertError)) {
+      markVaultSchemaMissing();
+      return saveInMemory();
+    }
     throw new Error(insertError.message || "Failed to save evidence metadata");
   }
 
@@ -281,6 +332,10 @@ export async function addEvidenceItem(input: {
   } catch (custodyError) {
     await supabaseAdmin.from("evidence_items").delete().eq("id", id);
     await supabaseAdmin.storage.from("vault").remove([storagePath]);
+    if (isMissingVaultSchemaError(custodyError)) {
+      markVaultSchemaMissing();
+      return saveInMemory();
+    }
     throw custodyError;
   }
 
@@ -315,13 +370,17 @@ function claimAnonymousMemoryItems(userId: string) {
   }
 }
 
+function listEvidenceFromMemory(userId: string) {
+  claimAnonymousMemoryItems(userId);
+  return [...memoryItems.values()]
+    .filter((i) => i.userId === userId)
+    .map((item) => publicEvidenceMeta(item))
+    .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+}
+
 export async function listEvidence(userId: string) {
   if (!shouldPersistDurable(userId)) {
-    claimAnonymousMemoryItems(userId);
-    return [...memoryItems.values()]
-      .filter((i) => i.userId === userId)
-      .map((item) => publicEvidenceMeta(item))
-      .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+    return listEvidenceFromMemory(userId);
   }
 
   if (!supabaseAdmin) return [];
@@ -334,7 +393,13 @@ export async function listEvidence(userId: string) {
     .eq("user_id", userId)
     .order("received_at", { ascending: false });
 
-  if (error) throw new Error(error.message || "Failed to list evidence");
+  if (error) {
+    if (isMissingVaultSchemaError(error)) {
+      markVaultSchemaMissing();
+      return listEvidenceFromMemory(userId);
+    }
+    throw new Error(error.message || "Failed to list evidence");
+  }
 
   const rows = data || [];
   const metas = await Promise.all(
@@ -377,7 +442,16 @@ export async function getEvidence(
     .eq("user_id", userId)
     .maybeSingle();
 
-  if (error) throw new Error(error.message || "Failed to load evidence");
+  if (error) {
+    if (isMissingVaultSchemaError(error)) {
+      markVaultSchemaMissing();
+      claimAnonymousMemoryItems(userId);
+      const item = memoryItems.get(id);
+      if (!item || item.userId !== userId) return undefined;
+      return item;
+    }
+    throw new Error(error.message || "Failed to load evidence");
+  }
   if (!data) return undefined;
 
   return {

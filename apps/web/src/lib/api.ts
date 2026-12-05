@@ -161,7 +161,11 @@ export function listEvidence() {
   return apiFetch<{
     items: EvidenceMeta[];
     persistence?: 'supabase' | 'memory';
-    persistenceReason?: 'supabase' | 'anonymous' | 'no_service_role';
+    persistenceReason?:
+      | 'supabase'
+      | 'anonymous'
+      | 'no_service_role'
+      | 'schema_missing';
     signedIn?: boolean;
   }>(ApiRoutes.evidence);
 }
