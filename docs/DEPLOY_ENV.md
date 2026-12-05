@@ -16,7 +16,7 @@ Set these in **Project → Settings → Environment Variables** (Production + Pr
 | `API_PROXY_TARGET` | `https://YOUR-API.onrender.com` | Optional — if set, `/api` proxies to Render instead of in-function Express |
 | `VITE_SUPABASE_URL` | `https://xxxx.supabase.co` | Auth / settings (build-time) |
 | `VITE_SUPABASE_ANON_KEY` | anon / publishable key | Auth / settings (build-time) |
-| `VITE_API_BASE` | `/api` | Keep relative; do not point at a suspended Render host |
+| `VITE_API_BASE` | `https://shevolution-xouv.onrender.com/api` | Production web → Render API directly |
 
 `api/[...path].ts` (Node): **proxy** when `API_PROXY_TARGET` is set, otherwise **runs Express in the function**.  
 `VITE_*` are baked in at **build** time.

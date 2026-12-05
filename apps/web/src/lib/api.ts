@@ -8,9 +8,9 @@ import { supabase, supabaseConfigured } from './supabase';
 export type { GmailAlert };
 
 /**
- * Local: Vite proxies `/api` → Express.
- * Vercel: keep `/api` (Edge proxy in /api/[...path].ts → Render via API_PROXY_TARGET).
- * Optional override: VITE_API_BASE=https://your-api.onrender.com/api
+ * Local: Vite proxies `/api` → Express (`VITE_API_BASE=/api`).
+ * Deploy: set `VITE_API_BASE` to the Render origin + `/api`
+ *   e.g. https://shevolution-xouv.onrender.com/api
  */
 const API_BASE = (import.meta.env.VITE_API_BASE ?? '/api').replace(/\/$/, '');
 
