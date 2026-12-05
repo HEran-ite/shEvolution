@@ -15,6 +15,7 @@
   box-sizing: border-box;
 }
 
+
 @media (min-width: 640px) {
   .assistant {
     gap: var(--space-5);
