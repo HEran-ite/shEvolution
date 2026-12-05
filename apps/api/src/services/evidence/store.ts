@@ -49,13 +49,15 @@ const memoryCustody: CustodyEntry[] = [];
  */
 let vaultSchemaOk: boolean | null = null;
 
+function errorMessage(err: unknown): string {
+  if (typeof err === "object" && err && "message" in err) {
+    return String((err as { message?: unknown }).message ?? "");
+  }
+  return err instanceof Error ? err.message : String(err ?? "");
+}
+
 function isMissingVaultSchemaError(err: unknown): boolean {
-  const msg =
-    typeof err === "object" && err && "message" in err
-      ? String((err as { message?: unknown }).message ?? "")
-      : err instanceof Error
-        ? err.message
-        : String(err ?? "");
+  const msg = errorMessage(err);
   const code =
     typeof err === "object" && err && "code" in err
       ? String((err as { code?: unknown }).code ?? "")
@@ -70,6 +72,11 @@ function isMissingVaultSchemaError(err: unknown): boolean {
     ) ||
     /append_custody_entry/i.test(msg)
   );
+}
+
+/** Supabase pgcrypto in `extensions` — unfixed SQL raises digest(bytea, unknown). */
+function isCustodyDigestError(err: unknown): boolean {
+  return /function digest\s*\(/i.test(errorMessage(err));
 }
 
 function markVaultSchemaMissing() {
@@ -174,6 +181,62 @@ async function durableLatestChainHash(
   return data?.entry_hash ? String(data.entry_hash) : undefined;
 }
 
+function mapCustodyRow(row: Record<string, unknown>): CustodyEntry {
+  return {
+    id: String(row.id),
+    userId: String(row.user_id),
+    evidenceId: String(row.evidence_id),
+    action: row.action as CustodyAction,
+    actor: String(row.actor || "user"),
+    ts: new Date(String(row.ts)).toISOString(),
+    prevHash: String(row.prev_hash ?? ""),
+    entryHash: String(row.entry_hash),
+  };
+}
+
+/** Direct insert when RPC digest is broken (pre-fix SQL on Supabase). */
+async function durableAppendCustodyViaInsert(input: {
+  userId: string;
+  evidenceId: string;
+  action: CustodyAction;
+  actor?: string;
+  evidenceSha256: string;
+}): Promise<CustodyEntry> {
+  if (!supabaseAdmin) throw new Error("Supabase admin client unavailable");
+
+  const { data: prevRow } = await supabaseAdmin
+    .from("custody_log")
+    .select("entry_hash")
+    .eq("user_id", input.userId)
+    .order("id", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const prevHash = prevRow?.entry_hash ? String(prevRow.entry_hash) : "";
+  const ts = new Date().toISOString();
+  const entryHash = sha256Hex(
+    `${prevHash}|${input.evidenceSha256}|${input.action}|${ts}`,
+  );
+
+  const { data, error } = await supabaseAdmin
+    .from("custody_log")
+    .insert({
+      user_id: input.userId,
+      evidence_id: input.evidenceId,
+      action: input.action,
+      actor: input.actor || "user",
+      ts,
+      prev_hash: prevHash,
+      entry_hash: entryHash,
+    })
+    .select("*")
+    .single();
+
+  if (error) throw new Error(error.message || "custody insert failed");
+  if (!data) throw new Error("custody insert returned empty");
+  return mapCustodyRow(data as Record<string, unknown>);
+}
+
 async function durableAppendCustody(input: {
   userId: string;
   evidenceId: string;
@@ -189,19 +252,15 @@ async function durableAppendCustody(input: {
     p_evidence_sha256: input.evidenceSha256,
     p_actor: input.actor || "user",
   });
-  if (error) throw new Error(error.message || "custody append failed");
+  if (error) {
+    if (isCustodyDigestError(error) || isMissingVaultSchemaError(error)) {
+      return durableAppendCustodyViaInsert(input);
+    }
+    throw new Error(error.message || "custody append failed");
+  }
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) throw new Error("custody append returned empty");
-  return {
-    id: String(row.id),
-    userId: String(row.user_id),
-    evidenceId: String(row.evidence_id),
-    action: row.action as CustodyAction,
-    actor: String(row.actor || "user"),
-    ts: new Date(row.ts).toISOString(),
-    prevHash: String(row.prev_hash ?? ""),
-    entryHash: String(row.entry_hash),
-  };
+  return mapCustodyRow(row as Record<string, unknown>);
 }
 
 /** Metadata only — never returns ciphertext / salt / iv. */
@@ -330,13 +389,23 @@ export async function addEvidenceItem(input: {
       evidenceSha256: sha256,
     });
   } catch (custodyError) {
-    await supabaseAdmin.from("evidence_items").delete().eq("id", id);
-    await supabaseAdmin.storage.from("vault").remove([storagePath]);
-    if (isMissingVaultSchemaError(custodyError)) {
-      markVaultSchemaMissing();
-      return saveInMemory();
+    // Ciphertext + metadata already stored — do not wipe on custody-only failures
+    // (e.g. unfixed digest RPC). Fall back to a local chain entry so upload succeeds.
+    if (
+      isCustodyDigestError(custodyError) ||
+      isMissingVaultSchemaError(custodyError)
+    ) {
+      custody = memoryAppendCustody({
+        userId,
+        evidenceId: id,
+        action: "added",
+        evidenceSha256: sha256,
+      });
+    } else {
+      await supabaseAdmin.from("evidence_items").delete().eq("id", id);
+      await supabaseAdmin.storage.from("vault").remove([storagePath]);
+      throw custodyError;
     }
-    throw custodyError;
   }
 
   const item: EvidenceItem = {

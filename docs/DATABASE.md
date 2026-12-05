@@ -4,7 +4,11 @@ All user tables: **RLS on**, policy `user_id = auth.uid()` (or equivalent join).
 
 Migrations live in `supabase/migrations/` as numbered SQL files. Never “fix” schema only in the dashboard for demo — add a migration.
 
-Apply `20261205140000_oauth_tokens.sql` (Gmail) and `20261205150000_evidence_vault.sql` (Evidence) in the Supabase SQL editor (or CLI) before relying on durable OAuth tokens or Evidence Storage.
+Apply in the Supabase SQL editor (or CLI), in order:
+
+1. `20261205140000_oauth_tokens.sql` (Gmail)
+2. `20261205150000_evidence_vault.sql` (Evidence tables + `vault` bucket)
+3. `20261205160000_fix_custody_digest.sql` if uploads fail with `digest(bytea, unknown)` — Supabase keeps `pgcrypto` in schema `extensions`, so custody RPCs must call `extensions.digest(..., 'sha256'::text)`
 
 ## Tables
 

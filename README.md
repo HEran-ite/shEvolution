@@ -54,21 +54,49 @@ npm run dev:web
 Web: http://localhost:5173 · API: http://localhost:8787/api/health  
 Demo assistant UI (static): http://localhost:8787/ and http://localhost:8787/assistant
 
-### Deploy note (Vercel + Render)
+Full env checklist: [`docs/DEPLOY_ENV.md`](./docs/DEPLOY_ENV.md).
 
-- **Vercel** hosts the web app + a small `/api` Edge proxy.
-- **Render** hosts Express. In Vercel → Environment Variables set:
-  - `GEMINI_API_KEY` (+ `DEMO_MODE=false`) so `/api` chat runs on Vercel when Render is down
-  - Optional: `API_PROXY_TARGET` = `https://<your-render-service>.onrender.com` (no `/api`) once Render is live
-  - `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` as needed  
-  Then **redeploy**.
-- On Render set `WEB_ORIGIN` to your Vercel URL and keep `GEMINI_API_KEY` set. Health check: `/api/health`.
+### Supabase (required for signed-in Evidence)
+
+Without these migrations, local Evidence still works (in-memory). **Production with `SUPABASE_SERVICE_ROLE_KEY` will 500 on Evidence** until the vault SQL is applied.
+
+In the Supabase SQL editor (project linked by `SUPABASE_URL`), run in order:
+
+1. `supabase/migrations/20261205140000_oauth_tokens.sql` — Gmail token store  
+2. `supabase/migrations/20261205150000_evidence_vault.sql` — `evidence_items`, `custody_log`, `vault` bucket  
+3. `supabase/migrations/20261205160000_fix_custody_digest.sql` — **required if uploads show** `digest(bytea, unknown)` (Sync recordings + file upload both use this)
+
+Schema details: [`docs/DATABASE.md`](./docs/DATABASE.md).
+
+On the **API** (Render / local): set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` (server-only — never ship to the web app).
+
+### Deploy (Vercel + Render)
+
+| Host | Role |
+|------|------|
+| **Vercel** | Web PWA (`shevolution-b9p9.vercel.app`) + optional `/api` Node proxy |
+| **Render** | Express API (`shevolution-xouv.onrender.com`) |
+
+**Vercel** (Production + Preview → then redeploy):
+
+- `VITE_API_BASE` = `https://<render-service>.onrender.com/api` (baked at build time)
+- `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`
+- Optional fallback: `API_PROXY_TARGET` = `https://<render-service>.onrender.com` (no `/api`) and/or `GEMINI_API_KEY` + `DEMO_MODE=false` so `/api` can run in-function if Render is down
+
+**Render**:
+
+- `WEB_ORIGIN` = your Vercel URL (CORS)
+- `PUBLIC_BASE_URL` = this Render service URL
+- `GEMINI_API_KEY`, Supabase keys (incl. **service role** for durable Evidence)
+- Health check path: `/api/health`
 
 ## Story spine (demo)
 
 1. **Prevention** — Exposure Chain + assistant + Gmail alerts  
 2. **During** — Evidence vault → court-presentable PDF  
-3. **After** — Scan & takedown + StopNCII  
+3. **After** — Takedown helpers + StopNCII  
 4. **Last resort** — SOS / safe word + trusted contacts  
 
 She stays in control: the app only sees what she shares; nothing goes out without her tap.
+
+Consent first. She chooses every item. Ciphertext in vault. Neutral SMS. Quick exit. Synthetic demo data.
