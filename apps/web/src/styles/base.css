@@ -55,8 +55,40 @@ canvas {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 3px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+/* Screen-reader-only text (visible on focus for skip links via .skip-link) */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Prefer larger hit targets for primary chrome controls */
+.shell__nav-pill,
+.shell__account,
+.shell__mobile-link,
+.btn,
+.quick-exit {
+  min-height: 2.5rem;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --color-muted: #3d3550;
+    --color-outline-variant: #6b6280;
+  }
+  :focus-visible {
+    outline-width: 4px;
+  }
 }
 
 /* Shared mobile-first page chrome for lighter feature screens */

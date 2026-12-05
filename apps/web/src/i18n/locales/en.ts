@@ -25,6 +25,10 @@ const enBase = {
     review: 'Review',
     yes: 'Yes',
     no: 'No',
+    skipToContent: 'Skip to main content',
+    mainContent: 'Main content',
+    loadingPage: 'Loading page',
+    navigatedTo: 'Navigated to {{page}}',
   },
   nav: {
     home: 'Home',
@@ -34,16 +38,20 @@ const enBase = {
     stopncii: 'StopNCII',
     sync: 'Sync',
     settings: 'Settings',
+    primaryAria: 'Main menu',
+    mobileAria: 'Mobile menu',
   },
   shell: {
     backHome: 'Back to Home',
+    homeLogo: 'SHEvolution home',
     aiCompanion: 'Your AI companion',
     exposureChain: 'Your Exposure Chain',
     exposureSub: 'See what your public posts might quietly reveal about you.',
     ready: 'Ready',
+    privateStatus: 'Privacy status: private mode is on',
   },
   quickExit: {
-    aria: 'Quickly hide your screen',
+    aria: 'Quick hide — leave this screen now',
     title: 'Quick hide',
   },
   home: {

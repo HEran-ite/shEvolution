@@ -47,16 +47,19 @@ export function QuickExitButton() {
       </svg>
       <style>{`
         .quick-exit {
-          width: 2.5rem;
-          height: 2.5rem;
-          border-radius: 9999px;
+          width: 2.75rem;
+          height: 2.75rem;
+          min-width: 44px;
+          min-height: 44px;
+          padding: 0;
+          border-radius: 50%;
           border: 1px solid color-mix(in srgb, var(--color-outline-variant) 80%, transparent);
           background: color-mix(in srgb, var(--color-surface-lowest) 90%, transparent);
           color: var(--color-muted);
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          line-height: 1;
+          line-height: 0;
           font-size: 1.05rem;
           flex-shrink: 0;
           box-shadow: var(--shadow-sm);
@@ -67,8 +70,20 @@ export function QuickExitButton() {
           background: var(--color-lavender);
           color: var(--color-primary);
         }
+        .quick-exit:focus-visible {
+          outline: 3px solid var(--color-primary);
+          outline-offset: 2px;
+        }
         .quick-exit:active {
           transform: scale(0.95);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .quick-exit {
+            transition: none;
+          }
+          .quick-exit:active {
+            transform: none;
+          }
         }
       `}</style>
     </button>

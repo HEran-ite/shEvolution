@@ -21,6 +21,10 @@ export const om: TranslationDict = {
     review: 'Ilaali',
     yes: 'Eeyyee',
     no: 'Lakki',
+    skipToContent: 'Gara qabiyyee ijoo darbii',
+    mainContent: 'Qabiyyee ijoo',
+    loadingPage: 'Fuula fe’aa jira',
+    navigatedTo: 'Gara {{page}} deemame',
   },
   nav: {
     home: 'Mana',
@@ -30,16 +34,20 @@ export const om: TranslationDict = {
     stopncii: 'StopNCII',
     sync: 'Walsimsiisi',
     settings: 'Qindaa’ina kee',
+    primaryAria: 'Menu ijoo',
+    mobileAria: 'Menu moobaayilaa',
   },
   shell: {
     backHome: 'Gara manaatti deebi’i',
+    homeLogo: 'Mana SHEvolution',
     aiCompanion: 'Hiriyoon kee AI',
     exposureChain: 'Hidda mul’achuu kee',
     exposureSub: 'Odeeffannoon kee kan ummataa maal si agarsiisuu akka danda’u ilaali.',
     ready: 'Qophaa’ee jirtu',
+    privateStatus: 'Haala dhuunfaa: moodii dhuunfaa baneera',
   },
   quickExit: {
-    aria: 'Arrii kee saffisaan dhoksi',
+    aria: 'Dhoksaa saffisaa — fuula kana irraa bahi',
     title: 'Dhoksaa saffisaa',
   },
   home: {

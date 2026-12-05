@@ -21,6 +21,10 @@ export const ti: TranslationDict = {
     review: 'ግምገሚ',
     yes: 'እወ',
     no: 'ኣይፋል',
+    skipToContent: 'ናብ ቀንዲ ትሕዝቶ ዝለል',
+    mainContent: 'ቀንዲ ትሕዝቶ',
+    loadingPage: 'ገጽ ይጽዕን ኣሎ',
+    navigatedTo: 'ናብ {{page}} ተኸዲኑ',
   },
   nav: {
     home: 'መእተዊ',
@@ -30,16 +34,20 @@ export const ti: TranslationDict = {
     stopncii: 'StopNCII',
     sync: 'ስይንክ',
     settings: 'ቅንብራትኪ',
+    primaryAria: 'ቀንዲ ምናሌ',
+    mobileAria: 'ናይ ሞባይል ምናሌ',
   },
   shell: {
     backHome: 'ናብ መእተዊ ተመለሲ',
+    homeLogo: 'ናይ SHEvolution መእተዊ',
     aiCompanion: 'ናትኪ AI መሓዛ',
     exposureChain: 'ሰንሰለት ምግላጽኺ',
     exposureSub: 'ህዝባዊ ሓበሬታኺ እንታይ ከም ዝገልጽ ርኢ።',
     ready: 'ድልውቲ ኢኺ',
+    privateStatus: 'ኩነታት ብሕታውነት፦ ብሕታዊ ሞድ ተኸፊቱ',
   },
   quickExit: {
-    aria: 'ስክሪንኪ ብቅልጡፍ ሕብኢ',
+    aria: 'ቅልጡፍ ምሕባእ — ካብዚ ገጽ ውጻእ',
     title: 'ቅልጡፍ ምሕባእ',
   },
   home: {
