@@ -62,7 +62,13 @@
 .assistant__avatar {
   width: 3.25rem;
   height: 3.25rem;
-  border-radius: 9999px;
+  min-width: 3.25rem;
+  min-height: 3.25rem;
+  max-width: 3.25rem;
+  max-height: 3.25rem;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  flex: 0 0 auto;
   flex-shrink: 0;
   display: grid;
   place-items: center;
@@ -71,12 +77,17 @@
   background: linear-gradient(135deg, var(--color-secondary), var(--color-primary));
   box-shadow: var(--shadow-sm);
   outline: 3px solid var(--color-lavender);
+  overflow: hidden;
 }
 
 @media (min-width: 480px) {
   .assistant__avatar {
     width: 4rem;
     height: 4rem;
+    min-width: 4rem;
+    min-height: 4rem;
+    max-width: 4rem;
+    max-height: 4rem;
     font-size: 1.5rem;
     outline-width: 4px;
   }
@@ -122,9 +133,9 @@
   }
 }
 
-.assistant__welcome-main > div {
+.assistant__welcome-copy {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 auto;
 }
 
 .assistant__chip-quiet {
@@ -240,7 +251,10 @@
 .msg__avatar {
   width: 2rem;
   height: 2rem;
-  border-radius: 9999px;
+  min-width: 2rem;
+  min-height: 2rem;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
   flex-shrink: 0;
   display: grid;
   place-items: center;
@@ -248,12 +262,15 @@
   border: 1px solid var(--color-outline-variant);
   color: var(--color-secondary);
   font-size: 0.8rem;
+  overflow: hidden;
 }
 
 @media (min-width: 480px) {
   .msg__avatar {
     width: 2.25rem;
     height: 2.25rem;
+    min-width: 2.25rem;
+    min-height: 2.25rem;
     font-size: 0.9rem;
   }
 }
@@ -568,24 +585,42 @@
 .icon-btn {
   width: 2.25rem;
   height: 2.25rem;
-  border-radius: 9999px;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  max-width: 2.25rem;
+  max-height: 2.25rem;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
   border: 0;
   background: transparent;
   color: var(--color-secondary);
-  display: grid;
+  display: inline-grid;
   place-items: center;
   flex-shrink: 0;
+  align-self: center;
+  justify-self: center;
+  overflow: hidden;
+  line-height: 0;
 }
 
 @media (min-width: 480px) {
   .icon-btn {
     width: 2.5rem;
     height: 2.5rem;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    max-width: 2.5rem;
+    max-height: 2.5rem;
   }
 }
 
 .icon-btn__svg {
   display: block;
+  width: 1.15rem;
+  height: 1.15rem;
+  max-width: none;
   flex-shrink: 0;
 }
 
@@ -597,6 +632,10 @@
 .icon-btn--send {
   width: 2.6rem;
   height: 2.6rem;
+  min-width: 2.6rem;
+  min-height: 2.6rem;
+  max-width: 2.6rem;
+  max-height: 2.6rem;
   background: var(--color-primary);
   color: #fff;
   box-shadow: var(--shadow-sm);
@@ -606,6 +645,10 @@
   .icon-btn--send {
     width: 3rem;
     height: 3rem;
+    min-width: 3rem;
+    min-height: 3rem;
+    max-width: 3rem;
+    max-height: 3rem;
   }
 }
 
@@ -660,11 +703,16 @@
 .assistant__aside-icon {
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: 9999px;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
   display: grid;
   place-items: center;
   background: var(--color-lavender);
   color: var(--color-secondary);
+  overflow: hidden;
+  flex-shrink: 0;
 }
 
 .assistant__aside h2 {
@@ -844,6 +892,8 @@
   .assistant__avatar {
     width: 3.25rem;
     height: 3.25rem;
+    min-width: 3.25rem;
+    min-height: 3.25rem;
     font-size: 1.25rem;
     outline-width: 3px;
   }
@@ -890,11 +940,19 @@
   .icon-btn {
     width: 2.35rem;
     height: 2.35rem;
+    min-width: 2.35rem;
+    min-height: 2.35rem;
+    max-width: 2.35rem;
+    max-height: 2.35rem;
   }
 
   .icon-btn--send {
     width: 2.65rem;
     height: 2.65rem;
+    min-width: 2.65rem;
+    min-height: 2.65rem;
+    max-width: 2.65rem;
+    max-height: 2.65rem;
   }
 
   .assistant__aside {
@@ -952,11 +1010,19 @@
   .icon-btn {
     width: 2.15rem;
     height: 2.15rem;
+    min-width: 2.15rem;
+    min-height: 2.15rem;
+    max-width: 2.15rem;
+    max-height: 2.15rem;
   }
 
   .icon-btn--send {
     width: 2.4rem;
     height: 2.4rem;
+    min-width: 2.4rem;
+    min-height: 2.4rem;
+    max-width: 2.4rem;
+    max-height: 2.4rem;
   }
 
   .assistant__welcome h1 {
