@@ -21,22 +21,36 @@ const mobileNav = [
 export function AppShell() {
   const { pathname } = useLocation();
   const onAssistant = pathname.startsWith(WebRoutes.assistant);
+  const onExposure = pathname.startsWith(WebRoutes.exposure);
+  const contextual =
+    onAssistant || onExposure
+      ? {
+          title: onAssistant ? 'Your AI companion' : 'Your Exposure Chain',
+          subtitle: onExposure ? 'See what your public information might reveal.' : null,
+          status: onAssistant ? 'Ready' : 'Private',
+        }
+      : null;
 
   return (
     <div className="shell">
       <header className="shell__header">
         <div className="shell__header-inner">
           <div className="shell__brand">
-            {onAssistant ? (
+            {contextual ? (
               <>
                 <NavLink to={WebRoutes.home} className="shell__back" aria-label="Back to Home">
                   ←
                 </NavLink>
                 <div className="shell__titles">
-                  <span className="shell__page-title">Your AI companion</span>
+                  <div className="shell__title-stack">
+                    <span className="shell__page-title">{contextual.title}</span>
+                    {contextual.subtitle ? (
+                      <span className="shell__page-sub">{contextual.subtitle}</span>
+                    ) : null}
+                  </div>
                   <span className="shell__ready">
                     <span className="shell__ready-dot" aria-hidden />
-                    Ready
+                    {contextual.status}
                   </span>
                 </div>
               </>
@@ -168,12 +182,28 @@ const shellCss = `
   gap: var(--space-2);
   min-width: 0;
 }
+.shell__title-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
 .shell__page-title {
   font-weight: 600;
   color: var(--color-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.shell__page-sub {
+  display: none;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (min-width: 640px) {
+  .shell__page-sub { display: block; }
 }
 .shell__ready {
   display: none;

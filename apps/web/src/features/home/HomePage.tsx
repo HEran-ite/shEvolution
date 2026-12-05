@@ -35,7 +35,7 @@ export function HomePage() {
       <div className="home__hero">
         <Link to={WebRoutes.assistant} className="home__orb" aria-label="Talk to AI Assistant">
           <span aria-hidden>✦</span>
-          <strong>SHEvolution AI</strong>
+          <strong>Daily Notes AI</strong>
           <em>Tap to chat</em>
         </Link>
         <div className="home__copy">

@@ -1,4 +1,11 @@
-import "dotenv/config";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import dotenv from "dotenv";
+
+/** Load apps/api/.env first, then repo-root .env as fallback (no overwrite). */
+const here = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.join(here, "../.env") });
+dotenv.config({ path: path.join(here, "../../../.env") });
 
 function req(name: string, fallback = ""): string {
   return process.env[name]?.trim() || fallback;
@@ -20,6 +27,12 @@ export const config = {
   },
   moderation: {
     threshold: Number(process.env.MODERATION_THRESHOLD || 0.5),
+  },
+  /** Shared team Supabase — schema/RLS owned by Melekte; Exposure still in-memory for demo. */
+  supabase: {
+    url: req("SUPABASE_URL"),
+    anonKey: req("SUPABASE_ANON_KEY"),
+    serviceRoleKey: req("SUPABASE_SERVICE_ROLE_KEY"),
   },
   /** Google Cloud Text-to-Speech API key (optional). Demo falls back to translate TTS. */
   googleTtsApiKey: req("GOOGLE_TTS_API_KEY"),
@@ -53,4 +66,8 @@ export function moderationReady(): boolean {
     Boolean(config.gemini.apiKey) ||
     config.demoMode
   );
+}
+
+export function supabaseConfigured(): boolean {
+  return Boolean(config.supabase.url && config.supabase.anonKey);
 }

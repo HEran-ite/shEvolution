@@ -1010,7 +1010,7 @@ export function AssistantPage() {
                   <div className="msg__avatar" aria-hidden>
                     ✦
                   </div>
-                  <div className="msg__time">SHEvolution AI is working…</div>
+                  <div className="msg__time">Daily Notes AI is working…</div>
                 </div>
               ) : null}
             </div>
