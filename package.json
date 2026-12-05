@@ -9,6 +9,8 @@
   "scripts": {
     "dev:web": "npm run dev -w @biruh-enat/web",
     "dev:api": "npm run dev -w @biruh-enat/api",
+    "build:web": "npm run build -w @biruh-enat/web",
+    "build:vercel": "npm run build:web && rm -rf dist && cp -R apps/web/dist dist",
     "typecheck": "npm run typecheck -w @biruh-enat/shared && npm run typecheck -w @biruh-enat/web && npm run typecheck -w @biruh-enat/api",
     "lint": "echo \"Add ESLint in sprint setup\""
   },
