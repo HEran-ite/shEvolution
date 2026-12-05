@@ -14,6 +14,8 @@ import { EvidencePackPage } from './features/evidence/EvidencePackPage';
 import { ScanPage } from './features/scan/ScanPage';
 import { SosPage } from './features/sos/SosPage';
 import { SettingsPage } from './features/settings/SettingsPage';
+import { ExportPage } from './features/settings/ExportPage';
+import { DeletePage } from './features/settings/DeletePage';
 import { NotesPage } from './features/notes/NotesPage';
 import { LoginPage } from './features/auth/pages/LoginPage';
 import { RegisterPage } from './features/auth/pages/RegisterPage';
@@ -29,6 +31,8 @@ export function App() {
       <Route path={WebRoutes.forgotPassword} element={<ForgotPasswordPage />} />
       <Route path={WebRoutes.resetPassword} element={<ResetPasswordPage />} />
       <Route path={WebRoutes.notes} element={<NotesPage />} />
+      <Route path="/settings/export" element={<ExportPage />} />
+      <Route path="/settings/delete" element={<DeletePage />} />
 
       <Route
         element={

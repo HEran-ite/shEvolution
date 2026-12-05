@@ -35,31 +35,26 @@ export function RegisterPage() {
     }
 
     try {
-    const hasSession = await register({
-  fullName: fullName.trim(),
-  email: email.trim().toLowerCase(),
-  password,
-});
-
-if (hasSession) {
-  navigate("/", {
-    state: {
-      message: "Your account has been created successfully.",
-    },
-  });
-} else {
-  navigate("/login", {
-    state: {
-      message: "Account created! Please check your email to confirm your account before signing in.",
-    },
-  });
-}
-
-      navigate("/login", {
-        state: {
-          message: "Your account has been created. Please sign in.",
-        },
+      const hasSession = await register({
+        fullName: fullName.trim(),
+        email: email.trim().toLowerCase(),
+        password,
       });
+
+      if (hasSession) {
+        navigate("/", {
+          state: {
+            message: "Your account has been created successfully.",
+          },
+        });
+      } else {
+        navigate("/login", {
+          state: {
+            message:
+              "Account created! Please check your email to confirm your account before signing in.",
+          },
+        });
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -75,7 +70,7 @@ if (hasSession) {
         <div className={styles.heading}>
           <span className={styles.welcome}>GET STARTED</span>
           <h2>Create your account</h2>
-          <p>Join shEvolution and take control of your digital safety.</p>
+          <p>Join Daily Notes and take control of your digital safety.</p>
         </div>
 
         <form className={styles.form} onSubmit={handleSubmit}>

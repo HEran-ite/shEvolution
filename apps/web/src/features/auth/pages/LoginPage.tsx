@@ -67,7 +67,7 @@ export function LoginPage() {
         <div className={styles.heading}>
           <span className={styles.welcome}>WELCOME BACK</span>
 
-          <h2>Sign in to shEvolution</h2>
+          <h2>Sign in to Daily Notes</h2>
 
           <p>
             Continue to your account and access your digital safety support.

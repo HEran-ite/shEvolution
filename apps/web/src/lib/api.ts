@@ -1,4 +1,5 @@
 import { ApiRoutes, type ApiErrorBody } from '@biruh-enat/shared';
+import { supabase, supabaseConfigured } from './supabase';
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? '/api';
 
@@ -55,7 +56,18 @@ export async function apiFetch<T>(
   ) {
     headers.set('Content-Type', 'application/json');
   }
-  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  // Prefer explicit token; otherwise attach current Supabase session JWT
+  let bearer = accessToken;
+  if (!bearer && supabaseConfigured) {
+    try {
+      const { data } = await supabase.auth.getSession();
+      bearer = data.session?.access_token ?? null;
+    } catch {
+      /* ignore session read failures */
+    }
+  }
+  if (bearer) headers.set('Authorization', `Bearer ${bearer}`);
+  else headers.delete('Authorization');
 
   const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
   if (!res.ok) {

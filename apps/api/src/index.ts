@@ -24,6 +24,7 @@ import { jobsRouter } from "./routes/jobs.js";
 import { mediaRouter } from "./routes/media.js";
 import { nciiRouter } from "./routes/ncii.js";
 import { oauthRouter } from "./routes/oauth.js";
+import { privacyRouter } from "./routes/privacy.js";
 import { takedownRouter } from "./routes/takedown.js";
 import { ttsRouter } from "./routes/tts.js";
 
@@ -115,6 +116,7 @@ app.use("/api", mediaRouter());
 app.use("/api", nciiRouter());
 app.use("/api", takedownRouter());
 app.use("/api", jobsRouter());
+app.use("/api", privacyRouter);
 
 app.use(
   (

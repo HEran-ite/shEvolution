@@ -9,6 +9,8 @@ create table if not exists public.profiles (
   alias text,
   lang text not null default 'am',
   auto_delete_hours int not null default 24,
+  auto_delete_enabled boolean not null default true,
+  require_export_consent boolean not null default true,
   created_at timestamptz not null default now()
 );
 

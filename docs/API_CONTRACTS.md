@@ -65,6 +65,14 @@ All evidence and custody routes require a verified Supabase JWT when Auth is ena
 
 `TakedownChannel`: `{ platform, formUrl, prefilledText, channel: "form" \| "email" \| "stopncii" }`
 
+## Privacy / settings (Melekte · BE-V2)
+
+| Method | Path | Body | Response |
+|--------|------|------|----------|
+| POST | `/api/privacy/export` | `{ categories: ["profile"], confirmed: boolean }` | JSON download of profile prefs; **403** `CONSENT_REQUIRED` if `require_export_consent` and `confirmed !== true` |
+
+Profile preference reads/writes go through the Supabase client + RLS (`profiles`), not REST, except export which is server-side with the user's JWT.
+
 ## Jobs / alerts / account
 
 | Method | Path | Body | Response |

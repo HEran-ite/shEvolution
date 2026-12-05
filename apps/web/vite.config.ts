@@ -7,7 +7,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': 'http://localhost:8787',
-      '/l': 'http://localhost:8787',
+      // Alert short-links only (`/l/:token`) — trailing slash so `/login` is not proxied
+      '/l/': 'http://localhost:8787',
     },
   },
 });
