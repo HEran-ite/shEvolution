@@ -3,9 +3,9 @@ description: Biruh-Enat / Daily Notes core project rules for every session
 alwaysApply: true
 ---
 
-# Daily Notes (Biruh-Enat)
+# SHEvolution (Biruh-Enat)
 
-Privacy-first safety companion. Public name is **Daily Notes**. Read `AGENTS.md` and `ARCHITECTURE.md` before coding.
+Privacy-first safety companion. Public name is **SHEvolution**. Read `AGENTS.md` and `ARCHITECTURE.md` before coding.
 
 ## Stack lock
 

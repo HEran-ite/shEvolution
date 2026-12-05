@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { APP_PUBLIC_NAME, WebRoutes } from '@biruh-enat/shared';
 import { useAuth } from '../features/auth/hooks/useAuth';
@@ -6,10 +6,7 @@ import { QuickExitButton } from './QuickExitButton';
 
 export function AppShell() {
   const { t } = useTranslation();
-  const { pathname } = useLocation();
   const { isAuthenticated, user } = useAuth();
-  const onAssistant = pathname.startsWith(WebRoutes.assistant);
-  const onExposure = pathname.startsWith(WebRoutes.exposure);
 
   const primaryNav = [
     { to: WebRoutes.home, label: t('nav.home') },
@@ -27,50 +24,17 @@ export function AppShell() {
     { to: WebRoutes.settings, label: t('nav.settings'), icon: '⚙' },
   ];
 
-  const contextual =
-    onAssistant || onExposure
-      ? {
-          title: onAssistant ? t('shell.aiCompanion') : t('shell.exposureChain'),
-          subtitle: onExposure ? t('shell.exposureSub') : null,
-          status: onAssistant ? t('shell.ready') : t('common.private'),
-        }
-      : null;
-
   return (
     <div className="shell">
       <header className="shell__header">
         <div className="shell__header-inner">
           <div className="shell__brand">
-            {contextual ? (
-              <>
-                <NavLink
-                  to={WebRoutes.home}
-                  className="shell__back"
-                  aria-label={t('shell.backHome')}
-                >
-                  ←
-                </NavLink>
-                <div className="shell__titles">
-                  <div className="shell__title-stack">
-                    <span className="shell__page-title">{contextual.title}</span>
-                    {contextual.subtitle ? (
-                      <span className="shell__page-sub">{contextual.subtitle}</span>
-                    ) : null}
-                  </div>
-                  <span className="shell__ready">
-                    <span className="shell__ready-dot" aria-hidden />
-                    {contextual.status}
-                  </span>
-                </div>
-              </>
-            ) : (
-              <NavLink to={WebRoutes.home} className="shell__logo">
-                <span className="shell__logo-mark" aria-hidden>
-                  ✦
-                </span>
-                <span className="shell__logo-text">{APP_PUBLIC_NAME}</span>
-              </NavLink>
-            )}
+            <NavLink to={WebRoutes.home} className="shell__logo">
+              <span className="shell__logo-mark" aria-hidden>
+                ✦
+              </span>
+              <span className="shell__logo-text">{APP_PUBLIC_NAME}</span>
+            </NavLink>
           </div>
 
           <nav className="shell__desktop-nav" aria-label="Primary">
@@ -170,19 +134,6 @@ const shellCss = `
   gap: var(--space-3);
   min-width: 0;
 }
-.shell__back, .shell__logo-mark {
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: var(--radius-full);
-  background: var(--color-lavender);
-  color: var(--color-primary);
-  border: 1px solid var(--color-outline-variant);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  flex-shrink: 0;
-}
 .shell__logo {
   display: inline-flex;
   align-items: center;
@@ -191,62 +142,22 @@ const shellCss = `
   color: inherit;
 }
 .shell__logo-mark {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-full);
   background: linear-gradient(135deg, var(--color-secondary), var(--color-primary));
   color: #fff;
   border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 .shell__logo-text {
   font-family: var(--font-display);
   font-size: 1.35rem;
   font-weight: 700;
   color: var(--color-primary);
-}
-.shell__titles {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-.shell__title-stack {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.shell__page-title {
-  font-weight: 600;
-  color: var(--color-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.shell__page-sub {
-  display: none;
-  font-size: 0.75rem;
-  color: var(--color-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@media (min-width: 640px) {
-  .shell__page-sub { display: block; }
-}
-.shell__ready {
-  display: none;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.2rem 0.65rem;
-  border-radius: var(--radius-full);
-  background: var(--color-privacy-container);
-  color: var(--color-on-privacy-container);
-  border: 1px solid var(--color-privacy-border);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-.shell__ready-dot {
-  width: 0.4rem;
-  height: 0.4rem;
-  border-radius: 50%;
-  background: var(--color-privacy);
 }
 .shell__desktop-nav {
   display: none;
@@ -339,9 +250,6 @@ const shellCss = `
 }
 .shell__mobile-link.is-active {
   color: var(--color-primary);
-}
-@media (min-width: 640px) {
-  .shell__ready { display: inline-flex; }
 }
 @media (min-width: 1024px) {
   .shell__desktop-nav { display: flex; }

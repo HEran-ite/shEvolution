@@ -178,11 +178,11 @@ export function ExposurePage() {
 
       const { batchId: id } = await ingestExposure(fd);
       setBatchId(id);
-      setStatusLine('Mapping clues…');
+      setStatusLine(t('exposure.mappingClues'));
       const { jobId } = await analyzeExposure(id);
       const job = await pollJob(jobId);
       if (job.status === 'failed' || !job.result?.chain) {
-        throw new Error(job.error || 'Analyze failed');
+        throw new Error(job.error || t('exposure.analyzeFailed'));
       }
 
       const nextNodes = chainToNodes(job.result.chain);
@@ -194,10 +194,10 @@ export function ExposurePage() {
       setMapped(true);
       setStatusLine(
         job.result.fallback
-          ? 'Showing demo chain (model fallback).'
+          ? t('exposure.demoFallback')
           : source === 'demo'
-            ? 'Fictional Selam board ready.'
-            : 'Chain mapped from your selection.',
+            ? t('exposure.selamReady')
+            : t('exposure.chainMapped'),
       );
     } catch (err) {
       // Offline / API down → still show local Selam board so the pitch works
@@ -212,8 +212,8 @@ export function ExposurePage() {
           ? err.message
           : err instanceof Error
             ? err.message
-            : 'Could not reach API';
-      setStatusLine(`Using local demo board — ${msg}`);
+            : t('exposure.couldNotReachApi');
+      setStatusLine(t('exposure.localDemoBoard', { message: msg }));
       setConsentError(null);
     } finally {
       setBusy(false);

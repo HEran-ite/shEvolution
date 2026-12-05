@@ -1,6 +1,6 @@
 # Biruh-Enat / Daily Notes — Core Architecture
 
-**Public product name:** Daily Notes (neutral PWA)  
+**Public product name:** SHEvolution (neutral PWA)  
 **Internal codename:** Biruh-Enat  
 **Stack (fixed):** React + Vite + TypeScript · Node.js 20 + Express · Supabase (Postgres, Auth, Storage) · Gemini (primary) / OpenAI (moderation adapter)  
 **Sprint:** 5 Dec 2026 (build day) · Finals: 12 Dec 2026  

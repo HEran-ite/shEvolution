@@ -1,7 +1,7 @@
-# Daily Notes (Biruh-Enat)
+# SHEvolution (Biruh-Enat)
 
 Privacy-first safety companion for Ethiopian women — hackathon build (Track 3, 2026).  
-**Public name:** Daily Notes · **Internal:** Biruh-Enat  
+**Public name:** SHEvolution · **Internal:** Biruh-Enat  
 **Stack:** React + Vite + TypeScript · Node.js + Express · Supabase · Gemini / OpenAI adapter
 
 > Demo uses **synthetic data and fictional accounts only**.

@@ -80,7 +80,7 @@ export function oauthRouter(): Router {
         res.status(401).json({
           error: {
             code: "UNAUTHORIZED",
-            message: "Sign in to Daily Notes before connecting real Gmail.",
+            message: "Sign in to SHEvolution before connecting real Gmail.",
             details: null,
           },
         });

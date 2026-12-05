@@ -253,7 +253,7 @@ export type GmailOAuthStatus = {
   mode: 'demo' | 'oauth' | null;
   email?: string | null;
   connectedAt?: string | null;
-  /** True when Google OAuth is wired but she is not signed in to Daily Notes. */
+  /** True when Google OAuth is wired but she is not signed in to SHEvolution. */
   requiresSignIn?: boolean;
 };
 

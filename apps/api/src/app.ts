@@ -87,9 +87,9 @@ export function createApp(): express.Express {
   app.get("/", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.type("html").send(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"/><title>Daily Notes API</title></head>
+<html lang="en"><head><meta charset="utf-8"/><title>SHEvolution API</title></head>
 <body style="font-family:system-ui;padding:2rem;max-width:36rem">
-  <h1>Daily Notes API</h1>
+  <h1>SHEvolution API</h1>
   <p>Backend is running. Use the web app for the UI.</p>
   <ul>
     <li><a href="/api/health">/api/health</a></li>
