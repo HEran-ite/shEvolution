@@ -1295,7 +1295,7 @@ export function AssistantPage() {
           <div className="assistant__avatar" aria-hidden>
             ✦
           </div>
-          <div>
+          <div className="assistant__welcome-copy">
             <h1 id="welcome-heading">{t('assistant.welcomeHeading')}</h1>
             <p className="assistant__tagline">{t('assistant.tagline')}</p>
           </div>

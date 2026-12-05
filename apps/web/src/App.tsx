@@ -2,7 +2,6 @@ import { Route, Routes } from 'react-router-dom';
 import { WebRoutes } from '@biruh-enat/shared';
 import { AppShell } from './components/AppShell';
 import { SafeWordGate } from './components/SafeWordGate';
-import { AppPinLock } from './features/lock/AppPinLock';
 import { HomePage } from './features/home/HomePage';
 import { AssistantPage } from './features/assistant/AssistantPage';
 import { ExposurePage } from './features/exposure/ExposurePage';
@@ -26,7 +25,7 @@ import { ResetPasswordPage } from './features/auth/pages/ResetPasswordPage';
 export function App() {
   return (
     <Routes>
-      {/* Auth + decoy stay outside Safe Word & PIN gates */}
+      {/* Auth + decoy stay outside Safe Word gate */}
       <Route path={WebRoutes.login} element={<LoginPage />} />
       <Route path={WebRoutes.register} element={<RegisterPage />} />
       <Route path={WebRoutes.forgotPassword} element={<ForgotPasswordPage />} />
@@ -37,13 +36,7 @@ export function App() {
         <Route path={WebRoutes.settingsExport} element={<ExportPage />} />
         <Route path={WebRoutes.settingsDelete} element={<DeletePage />} />
 
-        <Route
-          element={
-            <AppPinLock>
-              <AppShell />
-            </AppPinLock>
-          }
-        >
+        <Route element={<AppShell />}>
           <Route path={WebRoutes.home} element={<HomePage />} />
           <Route path={WebRoutes.assistant} element={<AssistantPage />} />
           <Route path={WebRoutes.exposure} element={<ExposurePage />} />
