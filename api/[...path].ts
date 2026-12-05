@@ -1,11 +1,11 @@
 /**
  * Vercel Node handler for `/api/*`.
  *
- * Prefers `API_PROXY_TARGET` (Render). Otherwise serves Express from
- * `apps/api/dist` (built in vercel.json buildCommand).
+ * Prefers `API_PROXY_TARGET` (Render). Otherwise loads Express via dynamic
+ * import (API is ESM; this function is compiled as CJS by Vercel).
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { createApp } from '../apps/api/dist/app.js';
+import type { Express } from 'express';
 
 export const config = {
   maxDuration: 60,
@@ -54,7 +54,7 @@ async function proxyToRender(
     if (req.body == null) {
       init.body = undefined;
     } else if (Buffer.isBuffer(req.body)) {
-      init.body = req.body;
+      init.body = new Uint8Array(req.body);
     } else if (typeof req.body === 'string') {
       init.body = req.body;
     } else {
@@ -93,7 +93,15 @@ async function proxyToRender(
   }
 }
 
-const expressApp = createApp();
+let expressApp: Express | null = null;
+
+async function getExpressApp(): Promise<Express> {
+  if (expressApp) return expressApp;
+  // Dynamic import — required because apps/api is "type":"module" ESM.
+  const mod = await import('../apps/api/dist/app.js');
+  expressApp = mod.createApp();
+  return expressApp;
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const base = proxyTarget();
@@ -103,7 +111,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    expressApp(req as never, res as never);
+    const app = await getExpressApp();
+    app(req as never, res as never);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'API failed';
     if (!res.headersSent) {
