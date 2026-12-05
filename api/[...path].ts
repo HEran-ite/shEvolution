@@ -2,11 +2,11 @@
  * Vercel Node handler for `/api/*`.
  *
  * 1) If `API_PROXY_TARGET` is set → proxy to Render (or any Express host).
- * 2) Else → run the Express app in this function (needs GEMINI_* / SUPABASE_* on Vercel).
- *
- * Prefer (1) when Render is healthy; (2) keeps chat alive when Render is suspended.
+ * 2) Else → run the Express app in this function (needs GEMINI_* on Vercel).
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+// Static import so Vercel bundles the Express app into this function.
+import { createApp } from '../apps/api/src/app.js';
 
 export const config = {
   maxDuration: 60,
@@ -28,7 +28,6 @@ async function proxyToRender(
   base: string,
 ): Promise<void> {
   const incomingPath = req.url || '/api';
-  // req.url is like /api/chat?x=1 or /chat depending on platform — normalize
   const pathWithQuery = incomingPath.startsWith('/api')
     ? incomingPath
     : `/api${incomingPath.startsWith('/') ? '' : '/'}${incomingPath}`;
@@ -38,7 +37,11 @@ async function proxyToRender(
   for (const [key, value] of Object.entries(req.headers)) {
     if (value == null) continue;
     const lower = key.toLowerCase();
-    if (lower === 'host' || lower === 'connection' || lower === 'content-length') {
+    if (
+      lower === 'host' ||
+      lower === 'connection' ||
+      lower === 'content-length'
+    ) {
       continue;
     }
     if (Array.isArray(value)) headers.set(key, value.join(','));
@@ -92,15 +95,7 @@ async function proxyToRender(
   }
 }
 
-let expressApp: import('express').Express | null = null;
-
-async function getExpressApp() {
-  if (expressApp) return expressApp;
-  // Bundled by Vercel from TypeScript source (Node runtime).
-  const { createApp } = await import('../apps/api/src/app');
-  expressApp = createApp();
-  return expressApp;
-}
+const expressApp = createApp();
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const base = proxyTarget();
@@ -110,9 +105,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const app = await getExpressApp();
-    // Express handles the response; do not call res.end here.
-    app(req as never, res as never);
+    expressApp(req as never, res as never);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'API failed';
     if (!res.headersSent) {
@@ -122,7 +115,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           message,
           details: {
             hint:
-              'Set API_PROXY_TARGET to a live Render origin, or set GEMINI_API_KEY (and related) on Vercel for in-function API.',
+              'Set API_PROXY_TARGET to a live Render origin, or set GEMINI_API_KEY on Vercel for in-function API.',
           },
         },
       });

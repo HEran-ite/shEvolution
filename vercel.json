@@ -8,7 +8,7 @@
     "api/[...path].ts": {
       "maxDuration": 60,
       "memory": 1024,
-      "includeFiles": "apps/api/public/**"
+      "includeFiles": "{apps/api/src/**,apps/api/public/**,packages/shared/**}"
     }
   },
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
