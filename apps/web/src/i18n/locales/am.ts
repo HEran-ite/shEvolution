@@ -21,6 +21,10 @@ export const am: TranslationDict = {
     review: 'ገምግሚ',
     yes: 'አዎ',
     no: 'አይ',
+    skipToContent: 'ወደ ዋና ይዘት ዝለል',
+    mainContent: 'ዋና ይዘት',
+    loadingPage: 'ገጹ እየተጫነ ነው',
+    navigatedTo: 'ወደ {{page}} ተሄደ',
   },
   nav: {
     home: 'መነሻ',
@@ -30,16 +34,20 @@ export const am: TranslationDict = {
     stopncii: 'StopNCII',
     sync: 'ማመሳሰል',
     settings: 'ቅንብሮችሽ',
+    primaryAria: 'ዋና ምናሌ',
+    mobileAria: 'የሞባይል ምናሌ',
   },
   shell: {
     backHome: 'ወደ መነሻ ተመለሺ',
+    homeLogo: 'የ SHEvolution መነሻ',
     aiCompanion: 'የአንቺ AI ጓደኛ',
     exposureChain: 'የተጋላጭነት ሰንሰለትሽ',
     exposureSub: 'የህዝብ መረጃሽ ምን ሊገልጥ እንደሚችል ተመልከቺ።',
     ready: 'ዝግጁ ነሽ',
+    privateStatus: 'የግላዊነት ሁኔታ፦ የግል ሁነታ በርቷል',
   },
   quickExit: {
-    aria: 'ማያሽን በፍጥነት ደብቂ',
+    aria: 'ፈጣን መደበቅ — ከዚህ ገጽ ውጪ',
     title: 'ፈጣን መደበቅ',
   },
   home: {

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { APP_PUBLIC_NAME, WebRoutes } from '@biruh-enat/shared';
 import { useAuth } from '../features/auth/hooks/useAuth';
 import { QuickExitButton } from './QuickExitButton';
+import { RouteAnnouncer } from './RouteAnnouncer';
 import {
   NavIconAssistant,
   NavIconEvidence,
@@ -39,18 +40,27 @@ export function AppShell() {
 
   return (
     <div className="shell">
+      <a href="#main-content" className="skip-link">
+        {t('common.skipToContent')}
+      </a>
+      <RouteAnnouncer />
+
       <header className="shell__header">
         <div className="shell__header-inner">
           <div className="shell__brand">
-            <NavLink to={WebRoutes.home} className="shell__logo">
-              <span className="shell__logo-mark" aria-hidden>
+            <NavLink
+              to={WebRoutes.home}
+              className="shell__logo"
+              aria-label={t('shell.homeLogo')}
+            >
+              <span className="shell__logo-mark" aria-hidden="true">
                 ✦
               </span>
               <span className="shell__logo-text">{APP_PUBLIC_NAME}</span>
             </NavLink>
           </div>
 
-          <nav className="shell__desktop-nav" aria-label="Primary">
+          <nav className="shell__desktop-nav" aria-label={t('nav.primaryAria')}>
             {primaryNav.map((item) => (
               <NavLink
                 key={item.to}
@@ -74,7 +84,12 @@ export function AppShell() {
                 {t('common.signIn')}
               </NavLink>
             ) : null}
-            <span className="shell__private" role="status" title={user?.email}>
+            <span
+              className="shell__private"
+              role="status"
+              aria-label={t('shell.privateStatus')}
+              title={user?.email}
+            >
               <svg
                 width="13"
                 height="13"
@@ -84,7 +99,7 @@ export function AppShell() {
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                aria-hidden
+                aria-hidden="true"
               >
                 <rect x="5" y="11" width="14" height="10" rx="2" />
                 <path d="M8 11V8a4 4 0 0 1 8 0v3" />
@@ -96,11 +111,16 @@ export function AppShell() {
         </div>
       </header>
 
-      <main className="shell__main">
+      <main
+        id="main-content"
+        className="shell__main"
+        tabIndex={-1}
+        aria-label={t('common.mainContent')}
+      >
         <Outlet />
       </main>
 
-      <nav className="shell__mobile-nav" aria-label="Mobile">
+      <nav className="shell__mobile-nav" aria-label={t('nav.mobileAria')}>
         <div className="shell__mobile-dock">
           {mobileNav.map((item) => (
             <NavLink
@@ -112,7 +132,7 @@ export function AppShell() {
               end={item.to === WebRoutes.home}
             >
               <>
-                <span className="shell__mobile-icon" aria-hidden>
+                <span className="shell__mobile-icon" aria-hidden="true">
                   <item.Icon />
                 </span>
                 <span className="shell__mobile-label">{item.label}</span>
@@ -128,6 +148,27 @@ export function AppShell() {
 }
 
 const shellCss = `
+.skip-link {
+  position: absolute;
+  left: 0.75rem;
+  top: 0.75rem;
+  z-index: 100;
+  padding: 0.65rem 1rem;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: #fff;
+  font-weight: 650;
+  font-size: 0.875rem;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform 120ms ease;
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
 .shell {
   position: relative;
   min-height: 100dvh;
@@ -138,6 +179,13 @@ const shellCss = `
     radial-gradient(120% 80% at 50% -10%, rgb(124 58 237 / 10%), transparent 55%),
     radial-gradient(90% 50% at 100% 20%, rgb(36 99 88 / 6%), transparent 45%),
     var(--color-bg);
+}
+.shell__main:focus {
+  outline: none;
+}
+.shell__main:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
 }
 .shell__header {
   position: sticky;
@@ -330,13 +378,18 @@ const shellCss = `
   justify-content: center;
   min-width: 0;
   gap: 0.2rem;
-  min-height: 3.4rem;
+  min-height: 2.75rem;
+  min-height: 44px;
   padding: 0.35rem 0.05rem 0.3rem;
   border-radius: 1rem;
   text-decoration: none;
   color: #8a829c;
   transition: color 160ms ease, background 160ms ease, transform 160ms ease;
   -webkit-tap-highlight-color: transparent;
+}
+.shell__mobile-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 .shell__mobile-icon {
   display: grid;

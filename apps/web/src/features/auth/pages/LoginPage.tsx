@@ -67,12 +67,17 @@ export function LoginPage() {
           <p>{t("auth.signInBody")}</p>
         </div>
 
-        <form className={styles.form} onSubmit={handleSubmit}>
-          {error && (
-            <div className={styles.errorMessage} role="alert">
+        <form className={styles.form} onSubmit={handleSubmit} noValidate>
+          {error ? (
+            <div
+              id="login-error"
+              className={styles.errorMessage}
+              role="alert"
+              aria-live="assertive"
+            >
               {error}
             </div>
-          )}
+          ) : null}
 
           <div className={styles.field}>
             <label htmlFor="email">{t("auth.email")}</label>
@@ -85,6 +90,8 @@ export function LoginPage() {
               onChange={(event) => setEmail(event.target.value)}
               autoComplete="email"
               required
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "login-error" : undefined}
             />
           </div>
 
@@ -106,6 +113,8 @@ export function LoginPage() {
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete="current-password"
                 required
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "login-error" : undefined}
               />
 
               <button
