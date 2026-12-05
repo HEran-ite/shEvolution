@@ -27,7 +27,7 @@ export const ti: TranslationDict = {
     assistant: 'ሓጋዝትኺ',
     exposure: 'ምግላጽ',
     evidence: 'መርትዖ',
-    scan: 'ስካን',
+    stopncii: 'StopNCII',
     sync: 'ስይንክ',
     settings: 'ቅንብራትኪ',
   },

@@ -27,7 +27,7 @@ export const om: TranslationDict = {
     assistant: 'Gargaartuu kee',
     exposure: 'Mul’achuu',
     evidence: 'Ragaa',
-    scan: 'Sakatta’i',
+    stopncii: 'StopNCII',
     sync: 'Walsimsiisi',
     settings: 'Qindaa’ina kee',
   },

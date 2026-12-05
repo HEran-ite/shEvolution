@@ -22,7 +22,7 @@ export function AppShell() {
     { to: WebRoutes.assistant, label: t('nav.assistant') },
     { to: WebRoutes.exposure, label: t('nav.exposure') },
     { to: WebRoutes.evidence, label: t('nav.evidence') },
-    { to: WebRoutes.scan, label: t('nav.scan') },
+    { to: WebRoutes.stopncii, label: t('nav.stopncii') },
     { to: WebRoutes.sos, label: t('nav.sync') },
     { to: WebRoutes.settings, label: t('nav.settings') },
   ];
@@ -32,7 +32,7 @@ export function AppShell() {
     { to: WebRoutes.assistant, label: t('nav.assistant'), Icon: NavIconAssistant },
     { to: WebRoutes.exposure, label: t('nav.exposure'), Icon: NavIconExposure },
     { to: WebRoutes.evidence, label: t('nav.evidence'), Icon: NavIconEvidence },
-    { to: WebRoutes.scan, label: t('nav.scan'), Icon: NavIconScan },
+    { to: WebRoutes.stopncii, label: t('nav.stopncii'), Icon: NavIconScan },
     { to: WebRoutes.sos, label: t('nav.sync'), Icon: NavIconSync },
     { to: WebRoutes.settings, label: t('nav.settings'), Icon: NavIconSettings },
   ];
@@ -66,23 +66,15 @@ export function AppShell() {
           </nav>
 
           <div className="shell__actions">
-            {isAuthenticated ? (
-              <NavLink
-                to={WebRoutes.settings}
-                className="shell__account"
-                title={user?.email}
-              >
-                {t('common.account')}
-              </NavLink>
-            ) : (
+            {!isAuthenticated ? (
               <NavLink
                 to={WebRoutes.login}
                 className="shell__account shell__account--signin"
               >
                 {t('common.signIn')}
               </NavLink>
-            )}
-            <span className="shell__private" role="status">
+            ) : null}
+            <span className="shell__private" role="status" title={user?.email}>
               <svg
                 width="13"
                 height="13"
@@ -245,15 +237,15 @@ const shellCss = `
 }
 .shell__account {
   display: inline-flex;
-  height: 2.25rem;
-  padding: 0 0.75rem;
+  height: 2.4rem;
+  padding: 0 0.9rem;
   border-radius: var(--radius-full);
   border: 1px solid var(--color-outline-variant);
   background: var(--color-surface-lowest);
   color: var(--color-primary);
   text-decoration: none;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 650;
   align-items: center;
   white-space: nowrap;
 }
@@ -261,6 +253,7 @@ const shellCss = `
   background: var(--color-primary);
   color: #fff;
   border-color: transparent;
+  box-shadow: 0 4px 12px rgb(109 40 217 / 22%);
 }
 .shell__private {
   display: none;

@@ -4,7 +4,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   LANG_LABELS,
-  LANG_NATIVE_WITH_CODE,
   SUPPORTED_LANGS,
   WebRoutes,
   isLang,
@@ -1567,7 +1566,7 @@ export function AssistantPage() {
                 >
                   {SUPPORTED_LANGS.map((code) => (
                     <option key={code} value={code}>
-                      {LANG_NATIVE_WITH_CODE[code]}
+                      {code.toUpperCase()}
                     </option>
                   ))}
                 </select>

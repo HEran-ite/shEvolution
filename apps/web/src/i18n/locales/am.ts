@@ -27,7 +27,7 @@ export const am: TranslationDict = {
     assistant: 'ረዳትሽ',
     exposure: 'ተጋላጭነት',
     evidence: 'ማስረጃ',
-    scan: 'ቅኝት',
+    stopncii: 'StopNCII',
     sync: 'ማመሳሰል',
     settings: 'ቅንብሮችሽ',
   },
