@@ -6,7 +6,9 @@ import {
   NavIconEvidence,
   NavIconExposure,
   NavIconHome,
+  NavIconScan,
   NavIconSettings,
+  NavIconSync,
 } from './NavIcons';
 
 const primaryNav = [
@@ -14,6 +16,8 @@ const primaryNav = [
   { to: WebRoutes.assistant, label: 'Assistant' },
   { to: WebRoutes.exposure, label: 'Exposure' },
   { to: WebRoutes.evidence, label: 'Evidence' },
+  { to: WebRoutes.scan, label: 'Scan' },
+  { to: WebRoutes.sos, label: 'Sync' },
   { to: WebRoutes.settings, label: 'Settings' },
 ];
 
@@ -22,6 +26,8 @@ const mobileNav = [
   { to: WebRoutes.assistant, label: 'Assistant', Icon: NavIconAssistant },
   { to: WebRoutes.exposure, label: 'Exposure', Icon: NavIconExposure },
   { to: WebRoutes.evidence, label: 'Evidence', Icon: NavIconEvidence },
+  { to: WebRoutes.scan, label: 'Scan', Icon: NavIconScan },
+  { to: WebRoutes.sos, label: 'Sync', Icon: NavIconSync },
   { to: WebRoutes.settings, label: 'Settings', Icon: NavIconSettings },
 ];
 
@@ -29,16 +35,26 @@ export function AppShell() {
   const { pathname } = useLocation();
   const onAssistant = pathname.startsWith(WebRoutes.assistant);
   const onExposure = pathname.startsWith(WebRoutes.exposure);
-  const contextual =
-    onAssistant || onExposure
+  const onStopNcii = pathname.startsWith(WebRoutes.stopncii);
+  const contextual = onAssistant
+    ? {
+        title: 'Your AI companion',
+        subtitle: null,
+        status: 'Ready',
+      }
+    : onExposure
       ? {
-          title: onAssistant ? 'Your AI companion' : 'Your Exposure Chain',
-          subtitle: onExposure
-            ? 'See what your public information might reveal.'
-            : null,
-          status: onAssistant ? 'Ready' : null,
+          title: 'Your Exposure Chain',
+          subtitle: 'See what your public information might reveal.',
+          status: null as string | null,
         }
-      : null;
+      : onStopNcii
+        ? {
+            title: 'StopNCII Guide',
+            subtitle: 'Protect intimate media using on-device hashing.',
+            status: 'Private',
+          }
+        : null;
 
   return (
     <div className="shell">
@@ -303,7 +319,7 @@ const shellCss = `
   gap: 0.2rem;
 }
 .shell__nav-pill {
-  padding: 0.5rem 0.95rem;
+  padding: 0.45rem 0.75rem;
   border-radius: var(--radius-full);
   text-decoration: none;
   color: var(--color-muted);
@@ -380,9 +396,9 @@ const shellCss = `
   pointer-events: auto;
   width: min(100%, 28rem);
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 0.1rem;
-  padding: 0.45rem 0.4rem 0.4rem;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.05rem;
+  padding: 0.4rem 0.25rem 0.35rem;
   border-radius: 1.4rem;
   background: color-mix(in srgb, var(--color-surface-lowest) 92%, transparent);
   border: 1px solid color-mix(in srgb, var(--color-outline-variant) 70%, transparent);
@@ -399,9 +415,10 @@ const shellCss = `
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.22rem;
+  min-width: 0;
+  gap: 0.2rem;
   min-height: 3.4rem;
-  padding: 0.35rem 0.1rem 0.3rem;
+  padding: 0.35rem 0.05rem 0.3rem;
   border-radius: 1rem;
   text-decoration: none;
   color: #8a829c;
@@ -411,22 +428,22 @@ const shellCss = `
 .shell__mobile-icon {
   display: grid;
   place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 0.85rem;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.8rem;
   color: inherit;
   transition: background 160ms ease, color 160ms ease, transform 160ms ease;
 }
 .shell__mobile-icon svg {
-  width: 1.3rem;
-  height: 1.3rem;
+  width: 1.25rem;
+  height: 1.25rem;
   stroke-width: 1.6;
 }
 .shell__mobile-label {
   font-family: var(--font-sans);
-  font-size: 0.625rem;
+  font-size: 0.6rem;
   font-weight: 500;
-  letter-spacing: 0.01em;
+  letter-spacing: 0;
   line-height: 1.1;
   max-width: 100%;
   overflow: hidden;

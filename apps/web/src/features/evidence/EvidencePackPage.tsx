@@ -39,6 +39,8 @@ type PackStep = 'select' | 'summary' | 'generating' | 'ready' | 'error';
 type DecryptedPackItem = PdfItem & {
   id: string;
   bytes: Uint8Array;
+  sizeBytes?: number;
+  chainHash?: string;
 };
 
 function formatError(error: unknown) {

@@ -92,6 +92,7 @@ export const CustodyEntrySchema = z.object({
 export const EvidenceUploadResponseSchema = z.object({
   id: z.string(),
   sha256: z.string(),
+  chainHash: z.string().optional(),
   receivedAt: z.string(),
 });
 

@@ -77,6 +77,7 @@ export type PdfSummary = {
   }>;
   limitations?: string;
   disclaimer?: string;
+  approvedNotes?: string;
 };
 
 type DrawCtx = {

@@ -127,6 +127,59 @@ export function NavIconEvidence({ className, filled }: IconProps) {
   );
 }
 
+export function NavIconScan({ className, filled }: IconProps) {
+  if (filled) {
+    return (
+      <svg {...svgProps} className={className} fill="currentColor">
+        <path d="M10.5 3.8a6.7 6.7 0 1 0 4.2 11.9l4.1 4.1a1.1 1.1 0 0 0 1.56-1.56l-4.1-4.1A6.7 6.7 0 0 0 10.5 3.8zm0 2.2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      {...svgProps}
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="10.75" cy="10.75" r="6.25" />
+      <path d="m15.3 15.3 4.4 4.4" />
+    </svg>
+  );
+}
+
+export function NavIconSync({ className, filled }: IconProps) {
+  if (filled) {
+    return (
+      <svg {...svgProps} className={className} fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M20 11a8 8 0 0 0-14.5-4.6L4 8" />
+        <path d="M4 4v4h4" />
+        <path d="M4 13a8 8 0 0 0 14.5 4.6L20 16" />
+        <path d="M20 20v-4h-4" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      {...svgProps}
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M20 11a8 8 0 0 0-14.5-4.6L4 8" />
+      <path d="M4 4v4h4" />
+      <path d="M4 13a8 8 0 0 0 14.5 4.6L20 16" />
+      <path d="M20 20v-4h-4" />
+    </svg>
+  );
+}
+
 export function NavIconSettings({ className, filled }: IconProps) {
   /* Slider controls — cleaner than a tiny gear on phones */
   if (filled) {

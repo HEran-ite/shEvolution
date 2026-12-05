@@ -5,6 +5,7 @@ export const WebRoutes = {
   exposure: '/exposure',
   evidence: '/evidence',
   scan: '/scan',
+  stopncii: '/stopncii',
   sos: '/sos',
   settings: '/settings',
   settingsExport: '/settings/export',
@@ -14,10 +15,6 @@ export const WebRoutes = {
   forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',
   notes: '/notes',
-  login: '/login',
-  register: '/register',
-  forgotPassword: '/forgot-password',
-  resetPassword: '/reset-password',
 } as const;
 
 /** Nested Evidence Vault paths (Zeni FE-11/12) */

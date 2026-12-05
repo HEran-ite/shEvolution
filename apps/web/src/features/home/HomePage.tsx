@@ -27,6 +27,12 @@ const tools = [
     body: 'Prepare takedown help for harmful content.',
     cta: 'Review',
   },
+  {
+    to: WebRoutes.stopncii,
+    title: 'StopNCII Guide',
+    body: 'Step-by-step help to protect intimate images on stopncii.org.',
+    cta: 'Read guide',
+  },
 ];
 
 export function HomePage() {

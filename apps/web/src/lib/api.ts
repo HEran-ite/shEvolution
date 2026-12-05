@@ -216,7 +216,7 @@ export type EvidencePackSummary = {
 export function postEvidenceSummary(body: {
   itemIds: string[];
   userNotes?: string;
-  metadata: Array<Record<string, unknown>>;
+  metadata?: Array<Record<string, unknown>>;
 }) {
   return apiFetch<EvidencePackSummary>(ApiRoutes.evidenceSummary, {
     method: 'POST',

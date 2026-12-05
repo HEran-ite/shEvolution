@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { WebRoutes } from '@biruh-enat/shared';
+import { lockSafeWordGate } from '../lib/safe-word-gate';
 
 /** FE-2: × or Esc pressed twice within 1s → replace to decoy notes <300ms */
 export function QuickExitButton() {
@@ -73,5 +74,6 @@ export function QuickExitButton() {
 }
 
 function exitNow() {
+  lockSafeWordGate();
   window.location.replace(WebRoutes.notes);
 }
