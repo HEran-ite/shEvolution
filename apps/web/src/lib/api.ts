@@ -87,7 +87,7 @@ export async function apiFetch<T>(
     throw new ApiError(503, {
       code: 'NETWORK',
       message:
-        'Could not reach the API. On Vercel set API_PROXY_TARGET to your Render origin, then redeploy.',
+        'Could not reach the API. On Vercel set GEMINI_API_KEY (in-function API) or API_PROXY_TARGET to a live Render origin, then redeploy.',
       details: null,
     });
   }
@@ -98,10 +98,16 @@ export async function apiFetch<T>(
     } catch {
       /* ignore */
     }
-    throw new ApiError(
+    const normalized = normalizeError(
       res.status,
-      normalizeError(res.status, payload, res.statusText || 'Request failed'),
+      payload,
+      res.statusText || 'Request failed',
     );
+    if (normalized.code === 'API_NOT_CONFIGURED') {
+      normalized.message =
+        'Chat API is not configured for this deploy. On Vercel set GEMINI_API_KEY (and DEMO_MODE=false), or set API_PROXY_TARGET to your Render origin, then redeploy.';
+    }
+    throw new ApiError(res.status, normalized);
   }
 
   if (res.status === 204) return undefined as T;

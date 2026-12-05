@@ -58,7 +58,8 @@ Demo assistant UI (static): http://localhost:8787/ and http://localhost:8787/ass
 
 - **Vercel** hosts the web app + a small `/api` Edge proxy.
 - **Render** hosts Express. In Vercel → Environment Variables set:
-  - `API_PROXY_TARGET` = `https://<your-render-service>.onrender.com` (no `/api`)
+  - `GEMINI_API_KEY` (+ `DEMO_MODE=false`) so `/api` chat runs on Vercel when Render is down
+  - Optional: `API_PROXY_TARGET` = `https://<your-render-service>.onrender.com` (no `/api`) once Render is live
   - `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` as needed  
   Then **redeploy**.
 - On Render set `WEB_ORIGIN` to your Vercel URL and keep `GEMINI_API_KEY` set. Health check: `/api/health`.

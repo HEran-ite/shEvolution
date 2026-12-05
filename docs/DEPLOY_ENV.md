@@ -6,15 +6,24 @@ Set these in **Project → Settings → Environment Variables** (Production + Pr
 
 | Name | Example | When |
 |------|---------|------|
-| `API_PROXY_TARGET` | `https://YOUR-API.onrender.com` | **Required** — Edge proxy at `/api/*` → Render (no `/api` suffix) |
-| `VITE_SUPABASE_URL` | `https://xxxx.supabase.co` | Auth / settings |
-| `VITE_SUPABASE_ANON_KEY` | anon / publishable key | Auth / settings |
-| `VITE_API_BASE` | leave as `/api` or unset | Only set if you skip the proxy and call Render directly |
+| `GEMINI_API_KEY` | from Google AI Studio | **Required if Render is down** — runs Express chat inside Vercel `/api` |
+| `DEMO_MODE` | `false` | With in-Vercel API |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Optional |
+| `OPENAI_API_KEY` | optional | Moderation |
+| `SUPABASE_URL` / `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | Supabase | Auth + OAuth token persist |
+| `TOKEN_KMS_KEY` | `openssl rand -hex 32` | Encrypt OAuth refresh tokens |
+| `WEB_ORIGIN` | `https://shevolution-b9p9.vercel.app` | Gmail OAuth return |
+| `API_PROXY_TARGET` | `https://YOUR-API.onrender.com` | Optional — if set, `/api` proxies to Render instead of in-function Express |
+| `VITE_SUPABASE_URL` | `https://xxxx.supabase.co` | Auth / settings (build-time) |
+| `VITE_SUPABASE_ANON_KEY` | anon / publishable key | Auth / settings (build-time) |
+| `VITE_API_BASE` | `/api` | Keep relative; do not point at a suspended Render host |
 
-`API_PROXY_TARGET` is read at **runtime** by `api/[...path].ts`.  
+`api/[...path].ts` (Node): **proxy** when `API_PROXY_TARGET` is set, otherwise **runs Express in the function**.  
 `VITE_*` are baked in at **build** time.
 
 Also set **Node.js Version** to `22.x` and **Root Directory** empty (repo root).
+
+> Note: `daily-notes-api.onrender.com` was suspended — until you unsuspend/redeploy Render, put `GEMINI_API_KEY` on Vercel so chat works.
 
 ## Render (API)
 

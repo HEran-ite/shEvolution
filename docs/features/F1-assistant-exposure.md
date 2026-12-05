@@ -11,6 +11,7 @@ Selam posts university, café, workplace TikTok. Exposure Chain shows how fragme
 ## Assistant must
 
 - Chat list + text + optional mic → `/api/chat` (SSE)
+- Signed-in threads persist on-device as AES-GCM ciphertext (never plaintext in storage)
 - Citations like `[Proc. 958/2016 Art. 13]` + fixed disclaimer + EWLA/hotline card
 - TTS ▶ → `POST /api/tts`; cache last 20 clips in memory; speeds 0.75× / 1×
 - Gmail connect (read-only) → alert list + daily brief in chat; Disconnect

@@ -21,6 +21,11 @@ import {
   type GmailOAuthStatus,
 } from '../../lib/api';
 import { useAuth } from '../auth/hooks/useAuth';
+import {
+  loadEncryptedChat,
+  saveEncryptedChat,
+  toStoredThreadItems,
+} from '../../lib/chat-store';
 import { decryptToBytes, encryptFile } from '../../lib/vault-crypto';
 import { buildEvidencePdf } from '../../lib/vault-pdf';
 import { speakText, stopSpeaking } from '../../lib/tts';
@@ -175,8 +180,15 @@ function isImageFile(file: File) {
   return /\.(png|jpe?g|gif|webp|bmp|heic|heif)$/i.test(file.name || '');
 }
 
+const WELCOME_ITEM: ThreadItem = {
+  id: 'welcome',
+  kind: 'assistant',
+  text: "Hi sister — I'm your daily assistant. Ask me anything: your day, questions, privacy, or GBV-related info when you need it. You've got this.",
+  time: nowLabel(),
+};
+
 export function AssistantPage() {
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const threadRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -218,20 +230,56 @@ export function AssistantPage() {
   const [packIntake, setPackIntake] = useState<PackIntake | null>(null);
   const packIntakeRef = useRef<PackIntake | null>(null);
   packIntakeRef.current = packIntake;
-  const [items, setItems] = useState<ThreadItem[]>([
-    {
-      id: 'welcome',
-      kind: 'assistant',
-      text: "Hi sister — I'm your daily assistant. Ask me anything: your day, questions, privacy, or GBV-related info when you need it. You've got this.",
-      time: nowLabel(),
-    },
-  ]);
+  const [items, setItems] = useState<ThreadItem[]>([WELCOME_ITEM]);
+  const [chatHydrated, setChatHydrated] = useState(false);
 
   useEffect(() => {
     listEvidence()
       .then((res) => setVaultCount(res.items?.length ?? 0))
       .catch(() => undefined);
   }, []);
+
+  /** FE-5 — restore encrypted thread after sign-in (ciphertext only on device). */
+  useEffect(() => {
+    let cancelled = false;
+    setChatHydrated(false);
+    if (!user?.id) {
+      setHistory([]);
+      setItems([WELCOME_ITEM]);
+      setChatHydrated(true);
+      return () => {
+        cancelled = true;
+      };
+    }
+    void (async () => {
+      const saved = await loadEncryptedChat(user.id);
+      if (cancelled) return;
+      if (saved && saved.items.length > 0) {
+        setHistory(saved.history);
+        setItems(saved.items);
+      } else {
+        setHistory([]);
+        setItems([WELCOME_ITEM]);
+      }
+      setChatHydrated(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
+  /** Persist encrypted chat whenever the thread changes (signed-in only). */
+  useEffect(() => {
+    if (!user?.id || !chatHydrated) return;
+    const textItems = toStoredThreadItems(items);
+    const timer = window.setTimeout(() => {
+      void saveEncryptedChat(user.id, {
+        history,
+        items: textItems,
+      });
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [user?.id, chatHydrated, history, items]);
 
   async function refreshGmailStatus() {
     try {
