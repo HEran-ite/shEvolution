@@ -137,24 +137,39 @@ export function evidenceRouter(llm: LLMProvider): Router {
 
       const chunks = await retrieveLaw(
         llm,
-        `${userNotes} intimidation threat computer crime evidence`,
+        `${userNotes} electronic evidence authentication admissibility intimidation threat computer crime SHA-256 custody`,
+        8,
+        0.08,
       );
 
-      const summary = await llm.structured(
+      const summary = (await llm.structured(
         [
           {
             role: "user",
             content: JSON.stringify({
+              task: "Prepare a professional court-oriented digital evidence pack summary JSON.",
               itemIds,
-              userNotes,
-              metadata,
+              user_approved_notes: userNotes || "(none provided)",
+              item_metadata: metadata,
               law_chunks: formatLawContext(chunks),
+              exhibit_id_rule:
+                "Assign EX-001… in the same order as item_metadata.",
+              produced_at_utc: new Date().toISOString(),
             }),
           },
         ],
         evidenceSummarySchema as unknown as Record<string, unknown>,
-        { system: P4_EVIDENCE_SUMMARY },
+        { system: P4_EVIDENCE_SUMMARY, temperature: 0.15 },
+      )) as Record<string, unknown>;
+
+      // Compat: keep incident_summary synchronized with factual_narrative
+      const narrative = String(
+        summary.factual_narrative || summary.incident_summary || "",
       );
+      if (narrative) {
+        summary.factual_narrative = narrative;
+        summary.incident_summary = narrative;
+      }
 
       res.json(summary);
     } catch (err) {

@@ -80,12 +80,21 @@ app.get("/api/health", (_req, res) => {
 
 app.get("/", (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
-  res.sendFile(path.join(publicDir, "index.html"));
+  res.type("html").send(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/><title>Daily Notes API</title></head>
+<body style="font-family:system-ui;padding:2rem;max-width:36rem">
+  <h1>Daily Notes API</h1>
+  <p>Backend is running. Use the web app for the UI.</p>
+  <ul>
+    <li><a href="/api/health">/api/health</a></li>
+    <li><a href="/ncii/">/ncii/</a> (StopNCII handoff)</li>
+    <li><a href="/notes/">/notes/</a> (decoy notes)</li>
+  </ul>
+</body></html>`);
 });
 
 app.get("/assistant", (_req, res) => {
-  res.setHeader("Cache-Control", "no-store");
-  res.sendFile(path.join(publicDir, "assistant.html"));
+  res.redirect(302, "/");
 });
 
 app.get(["/ncii", "/scan"], (_req, res) => {
@@ -126,8 +135,8 @@ app.use(
   },
 );
 
-app.listen(config.port, () => {
-  console.log(`Daily Notes API on http://localhost:${config.port}`);
+app.listen(config.port, "0.0.0.0", () => {
+  console.log(`Daily Notes API on http://0.0.0.0:${config.port}`);
   console.log(
     `Gemini model=${config.gemini.model} key=${config.gemini.apiKey ? "set" : "missing"} demo=${config.demoMode}`,
   );

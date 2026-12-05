@@ -51,7 +51,7 @@ Citations: `{ instrument, article, url }`
 | GET | `/api/evidence/:id/blob` | — | signed URL (60s) to ciphertext |
 | GET | `/api/custody` | — | custody log |
 | GET | `/api/custody/verify` | — | `{ valid, brokenAt? }` |
-| POST | `/api/evidence/summary` | `{ itemIds[], userNotes }` | structured pack summary JSON |
+| POST | `/api/evidence/summary` | `{ itemIds[], userNotes, metadata? }` | court-oriented pack JSON: `document_title`, `purpose`, `methodology`, `factual_narrative` (+ `incident_summary` alias), `chronology[]`, `conduct_labels[]`, `exhibit_schedule[]` (EX-00N, sha256, times), `integrity_statement`, `authentication_notes` (Proc. 958/2016 Arts. 33–34 when retrieved), `applicable_provisions[]` (`instrument`,`article`,`relevance`), `limitations`, `disclaimer` |
 
 ## Media / takedown
 

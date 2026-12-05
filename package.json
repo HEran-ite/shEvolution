@@ -13,6 +13,6 @@
     "lint": "echo \"Add ESLint in sprint setup\""
   },
   "engines": {
-    "node": ">=20"
+    "node": "20.x"
   }
 }
