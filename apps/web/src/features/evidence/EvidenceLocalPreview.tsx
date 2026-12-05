@@ -136,9 +136,10 @@ export function EvidenceLocalPreview({ item }: EvidenceLocalPreviewProps) {
       setStatusLabel('Fetching encrypted file…');
       await yieldToUi();
       const blob = await getEvidenceBlob(item.id);
-      if (!blob.ciphertextB64 || !blob.salt || !blob.iv) {
+      // Memory demo → ciphertextB64; durable vault → ciphertextBlob from signed URL
+      if ((!blob.ciphertextB64 && !blob.ciphertextBlob) || !blob.salt || !blob.iv) {
         throw new Error(
-          'This item has no ciphertext to decrypt (it may have expired after an API restart).',
+          'This item has no ciphertext to decrypt (it may have expired after an API restart, or Storage could not be reached).',
         );
       }
 
