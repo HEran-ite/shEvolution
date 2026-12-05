@@ -7,6 +7,7 @@ import type {
   RegisterCredentials,
 } from "../types/auth.types";
 
+import { setAccessToken } from "../../../lib/api";
 import * as authService from "../services/auth.service";
 
 export const AuthContext = createContext<AuthContextType | undefined>(
@@ -21,14 +22,20 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Restore the session and listen for authentication changes.
+  // Restore the session and keep API Bearer token in sync for Evidence/Sync.
   useEffect(() => {
-    const unsubscribe = authService.onAuthStateChange((currentUser) => {
-      setUser(currentUser);
-      setIsLoading(false);
-    });
+    const unsubscribe = authService.onAuthStateChange(
+      (currentUser, accessToken) => {
+        setUser(currentUser);
+        setAccessToken(accessToken);
+        setIsLoading(false);
+      },
+    );
 
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+      setAccessToken(null);
+    };
   }, []);
 
   // Log in an existing user.
@@ -85,6 +92,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       // Encrypted chat ciphertext stays on-device; restores after she signs in again.
       await authService.logout();
       setUser(null);
+      setAccessToken(null);
     } finally {
       setIsLoading(false);
     }

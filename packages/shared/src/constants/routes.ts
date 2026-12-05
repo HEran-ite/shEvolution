@@ -42,6 +42,7 @@ export const ApiRoutes = {
   exposureChain: (batchId: string) => `/exposure/chains/${batchId}`,
   exposureInference: (id: string) => `/exposure/inferences/${id}`,
   evidence: '/evidence',
+  evidenceItem: (id: string) => `/evidence/${id}`,
   evidenceBlob: (id: string) => `/evidence/${id}/blob`,
   evidenceSummary: '/evidence/summary',
   custody: '/custody',

@@ -1,16 +1,23 @@
 import { Router } from "express";
 import multer from "multer";
+import type { AuthedRequest } from "../middleware/auth.js";
+import { optionalAuth } from "../middleware/optionalAuth.js";
 import type { LLMProvider } from "../services/ai/provider.js";
 import { P4_EVIDENCE_SUMMARY } from "../services/ai/prompts.js";
 import { evidenceSummarySchema } from "../services/ai/schemas.js";
 import {
   addEvidenceItem,
+  deleteEvidenceItem,
   getEvidence,
+  getEvidenceBlobPayload,
   listCustody,
   listEvidence,
   markExported,
+  persistenceModeFor,
+  persistenceReasonFor,
   publicEvidenceMeta,
 } from "../services/evidence/store.js";
+import { buildFallbackEvidenceSummary } from "../services/evidence/summaryFallback.js";
 import { formatLawContext, retrieveLaw } from "../services/rag/retrieve.js";
 
 const upload = multer({
@@ -30,6 +37,19 @@ function sendError(
 }
 
 /**
+ * Resolve vault owner:
+ * - Signed-in UUID → durable Supabase vault when service role is set
+ * - Anonymous → shared in-memory demo vault (files vanish on API restart)
+ *
+ * Never block the Evidence UI for missing login; persistence banner + Account
+ * push her toward sign-in for durable storage.
+ */
+function resolveVaultUser(req: AuthedRequest): { userId: string } {
+  if (req.user?.id) return { userId: req.user.id };
+  return { userId: "demo-user" };
+}
+
+/**
  * F2 Court-presentable evidence:
  * - Client encrypts (AES-GCM) + hashes (SHA-256)
  * - Server stores ciphertext only + custody chain
@@ -37,10 +57,13 @@ function sendError(
  */
 export function evidenceRouter(llm: LLMProvider): Router {
   const router = Router();
+  router.use(optionalAuth);
 
   /** POST /api/evidence — ciphertext + sha256 + salt/iv (never passphrase) */
-  router.post("/evidence", upload.single("ciphertext"), (req, res) => {
+  router.post("/evidence", upload.single("ciphertext"), async (req, res) => {
     try {
+      const who = resolveVaultUser(req as AuthedRequest);
+
       const consent = String(req.body?.consent || "").toLowerCase();
       if (consent !== "true" && consent !== "1" && consent !== "yes") {
         sendError(
@@ -76,7 +99,8 @@ export function evidenceRouter(llm: LLMProvider): Router {
         return;
       }
 
-      const { item, custody } = addEvidenceItem({
+      const { item, custody, persistence } = await addEvidenceItem({
+        userId: who.userId,
         sha256,
         mime,
         sizeBytes,
@@ -94,6 +118,7 @@ export function evidenceRouter(llm: LLMProvider): Router {
         chainHash: custody.entryHash,
         receivedAt: item.receivedAt,
         custody,
+        persistence,
       });
     } catch (err) {
       sendError(
@@ -106,60 +131,173 @@ export function evidenceRouter(llm: LLMProvider): Router {
   });
 
   /** GET /api/evidence — metadata only */
-  router.get("/evidence", (_req, res) => {
-    res.json({ items: listEvidence() });
-  });
-
-  /** GET /api/evidence/:id/blob — ciphertext + salt/iv for local decrypt */
-  router.get("/evidence/:id/blob", (req, res) => {
-    const item = getEvidence(req.params.id);
-    if (!item) {
-      sendError(res, 404, "NOT_FOUND", "Evidence item not found");
-      return;
+  router.get("/evidence", async (req, res) => {
+    try {
+      const who = resolveVaultUser(req as AuthedRequest);
+      const items = await listEvidence(who.userId);
+      res.json({
+        items,
+        persistence: persistenceModeFor(who.userId),
+        persistenceReason: persistenceReasonFor(who.userId),
+        signedIn: who.userId !== "demo-user",
+      });
+    } catch (err) {
+      sendError(
+        res,
+        500,
+        "INTERNAL",
+        err instanceof Error ? err.message : "Failed to list evidence",
+      );
     }
-    res.json({
-      id: item.id,
-      sha256: item.sha256,
-      mime: item.mime,
-      fileName: item.fileName,
-      sizeBytes: item.sizeBytes,
-      deviceTime: item.deviceTime,
-      receivedAt: item.receivedAt,
-      salt: item.saltB64,
-      iv: item.ivB64,
-      ciphertextB64: item.ciphertextB64,
-    });
   });
 
-  router.get("/custody", (req, res) => {
-    const evidenceId = req.query.evidenceId
-      ? String(req.query.evidenceId)
-      : undefined;
-    res.json({ entries: listCustody("demo-user", evidenceId) });
+  /** GET /api/evidence/:id/blob — ciphertext or short-lived signed URL */
+  router.get("/evidence/:id/blob", async (req, res) => {
+    try {
+      const who = resolveVaultUser(req as AuthedRequest);
+      const payload = await getEvidenceBlobPayload(
+        String(req.params.id),
+        who.userId,
+      );
+      if (!payload) {
+        sendError(res, 404, "NOT_FOUND", "Evidence item not found");
+        return;
+      }
+      res.json(payload);
+    } catch (err) {
+      sendError(
+        res,
+        500,
+        "INTERNAL",
+        err instanceof Error ? err.message : "Failed to load blob",
+      );
+    }
   });
 
-  router.post("/evidence/exported", (req, res) => {
-    const itemIds: string[] = Array.isArray(req.body?.itemIds)
-      ? req.body.itemIds.map(String)
-      : [];
-    const entries = markExported(itemIds);
-    res.json({ entries });
+  /** DELETE /api/evidence/:id — remove ciphertext; custody keeps a deleted entry */
+  router.delete("/evidence/:id", async (req, res) => {
+    try {
+      const who = resolveVaultUser(req as AuthedRequest);
+      const result = await deleteEvidenceItem(
+        String(req.params.id),
+        who.userId,
+      );
+      if (!result) {
+        sendError(res, 404, "NOT_FOUND", "Evidence item not found");
+        return;
+      }
+      res.json({ id: result.id, custody: result.custody });
+    } catch (err) {
+      sendError(
+        res,
+        500,
+        "INTERNAL",
+        err instanceof Error ? err.message : "Failed to delete evidence",
+      );
+    }
+  });
+
+  router.get("/custody", async (req, res) => {
+    try {
+      const who = resolveVaultUser(req as AuthedRequest);
+      const evidenceId = req.query.evidenceId
+        ? String(req.query.evidenceId)
+        : undefined;
+      res.json({ entries: await listCustody(who.userId, evidenceId) });
+    } catch (err) {
+      sendError(
+        res,
+        500,
+        "INTERNAL",
+        err instanceof Error ? err.message : "Failed to list custody",
+      );
+    }
+  });
+
+  router.get("/custody/verify", async (req, res) => {
+    try {
+      const who = resolveVaultUser(req as AuthedRequest);
+      if (!shouldUseVerify(who.userId)) {
+        res.json({
+          mode: "memory",
+          ok: true,
+          note: "In-memory demo chain — sign in for durable verify.",
+        });
+        return;
+      }
+      const { supabaseAdmin } = await import("../db/admin.js");
+      if (!supabaseAdmin) {
+        sendError(res, 503, "STORAGE_NOT_CONFIGURED", "Vault not configured");
+        return;
+      }
+      const { data, error } = await supabaseAdmin.rpc("verify_custody_chain", {
+        p_user_id: who.userId,
+      });
+      if (error) {
+        sendError(res, 500, "INTERNAL", error.message);
+        return;
+      }
+      const rows = Array.isArray(data) ? data : [];
+      const broken = rows.find((r) => r.ok === false);
+      res.json({
+        mode: "supabase",
+        ok: !broken,
+        rows,
+      });
+    } catch (err) {
+      sendError(
+        res,
+        500,
+        "INTERNAL",
+        err instanceof Error ? err.message : "Verify failed",
+      );
+    }
+  });
+
+  router.post("/evidence/exported", async (req, res) => {
+    try {
+      const who = resolveVaultUser(req as AuthedRequest);
+      const itemIds: string[] = Array.isArray(req.body?.itemIds)
+        ? req.body.itemIds.map(String)
+        : [];
+      const entries = await markExported(itemIds, who.userId);
+      res.json({ entries });
+    } catch (err) {
+      sendError(
+        res,
+        500,
+        "INTERNAL",
+        err instanceof Error ? err.message : "Export mark failed",
+      );
+    }
   });
 
   /** POST /api/evidence/summary — AI summary from metadata + approved notes only */
   router.post("/evidence/summary", async (req, res) => {
-    try {
-      const itemIds: string[] = Array.isArray(req.body?.itemIds)
-        ? req.body.itemIds.map(String)
-        : [];
-      const userNotes = String(req.body?.userNotes || "");
-      const metadata =
-        req.body?.metadata ??
-        itemIds
-          .map((id) => getEvidence(id))
-          .filter(Boolean)
-          .map((i) => publicEvidenceMeta(i!));
+    const who = resolveVaultUser(req as AuthedRequest);
 
+    const itemIds: string[] = Array.isArray(req.body?.itemIds)
+      ? req.body.itemIds.map(String)
+      : [];
+    const userNotes = String(req.body?.userNotes || "");
+    const metadataFromBody = Array.isArray(req.body?.metadata)
+      ? req.body.metadata
+      : null;
+
+    let metadata = metadataFromBody;
+    if (!metadata) {
+      const loaded = await Promise.all(
+        itemIds.map((id) => getEvidence(id, who.userId)),
+      );
+      metadata = loaded
+        .filter(Boolean)
+        .map((i) => publicEvidenceMeta(i!));
+    }
+
+    // Always have a pack-ready response even if Gemini / RAG is down (FE-12).
+    const fallback = buildFallbackEvidenceSummary(metadata, userNotes);
+
+    try {
       const chunks = await retrieveLaw(
         llm,
         `${userNotes} electronic evidence authentication admissibility intimidation threat computer crime SHA-256 custody`,
@@ -187,7 +325,6 @@ export function evidenceRouter(llm: LLMProvider): Router {
         { system: P4_EVIDENCE_SUMMARY, temperature: 0.15 },
       )) as Record<string, unknown>;
 
-      // Compat: keep incident_summary synchronized with factual_narrative
       const narrative = String(
         summary.factual_narrative || summary.incident_summary || "",
       );
@@ -195,17 +332,27 @@ export function evidenceRouter(llm: LLMProvider): Router {
         summary.factual_narrative = narrative;
         summary.incident_summary = narrative;
       }
+      if (!Array.isArray(summary.exhibit_schedule) || !summary.exhibit_schedule.length) {
+        summary.exhibit_schedule = fallback.exhibit_schedule;
+      }
+      if (!Array.isArray(summary.chronology) || !summary.chronology.length) {
+        summary.chronology = fallback.chronology;
+      }
+      summary.summary_source = "llm";
 
       res.json(summary);
     } catch (err) {
-      sendError(
-        res,
-        500,
-        "INTERNAL",
-        err instanceof Error ? err.message : "summary failed",
+      console.warn(
+        "[evidence/summary] LLM unavailable; returning metadata fallback:",
+        err instanceof Error ? err.message : err,
       );
+      res.json(fallback);
     }
   });
 
   return router;
+}
+
+function shouldUseVerify(userId: string): boolean {
+  return persistenceModeFor(userId) === "supabase";
 }

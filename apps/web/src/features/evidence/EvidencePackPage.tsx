@@ -8,7 +8,9 @@ import {
 import {
   getEvidenceBlob,
   listCustody,
+  markEvidenceExported,
   postEvidenceSummary,
+  type EvidencePackSummary,
 } from '../../lib/api';
 import {
   clearBytes,
@@ -19,20 +21,15 @@ import {
   type PdfItem,
   type PdfSummary,
 } from '../../lib/vault-pdf';
-
-/** Local timeline rows for the pack UI (PDF builder uses custody + summary). */
-type PdfTimelineEntry = {
-  timestamp: string;
-  label: string;
-  detail?: string;
-  evidenceId?: string;
-};
+import { setVaultPassphrase } from '../../lib/vault-session';
+import { EvidenceBackLink } from './EvidenceBackLink';
 import { EvidencePdfViewer } from './EvidencePdfViewer';
 import {
   EVIDENCE_SOURCE_LABELS,
   evidenceRepository,
-  MOCK_CUSTODY,
 } from './evidenceRepository';
+import { PassphraseField } from './PassphraseField';
+import { useVaultSession } from './useVaultSession';
 
 type PackStep = 'select' | 'summary' | 'generating' | 'ready' | 'error';
 
@@ -43,8 +40,39 @@ type DecryptedPackItem = PdfItem & {
   chainHash?: string;
 };
 
+type PackSummary = PdfSummary & { approvedNotes?: string };
+
 function formatError(error: unknown) {
-  return error instanceof Error ? error.message : 'Evidence pack preparation failed.';
+  if (error instanceof Error && error.message.trim()) return error.message;
+  if (typeof DOMException !== 'undefined' && error instanceof DOMException) {
+    return 'Wrong vault passphrase, or this ciphertext cannot be decrypted.';
+  }
+  return 'Evidence pack preparation failed.';
+}
+
+function toPdfSummary(
+  response: EvidencePackSummary,
+  approvedNotes: string,
+): PackSummary {
+  return {
+    document_title: response.document_title,
+    purpose: response.purpose,
+    methodology: response.methodology,
+    factual_narrative: response.factual_narrative || response.incident_summary,
+    incident_summary:
+      response.incident_summary ||
+      response.factual_narrative ||
+      '(no summary returned)',
+    chronology: response.chronology,
+    conduct_labels: response.conduct_labels,
+    exhibit_schedule: response.exhibit_schedule,
+    integrity_statement: response.integrity_statement,
+    authentication_notes: response.authentication_notes,
+    applicable_provisions: response.applicable_provisions,
+    limitations: response.limitations,
+    disclaimer: response.disclaimer,
+    approvedNotes,
+  };
 }
 
 function formatDate(value?: string) {
@@ -52,53 +80,81 @@ function formatDate(value?: string) {
   return new Date(value).toLocaleString();
 }
 
-function timelineFor(items: EvidenceMetadata[], custody: CustodyEntry[]): PdfTimelineEntry[] {
-  const entries: PdfTimelineEntry[] = [];
-
-  for (const item of items) {
-    if (item.deviceTime) {
-      entries.push({
-        timestamp: item.deviceTime,
-        label: 'Captured on device',
-        detail: `${item.fileName} · ${item.id}`,
-        evidenceId: item.id,
-      });
-    }
-    entries.push({
-      timestamp: item.receivedAt,
-      label: 'Encrypted item received by vault',
-      detail: `${item.fileName} · ciphertext only`,
-      evidenceId: item.id,
-    });
-  }
-
-  for (const entry of custody) {
-    entries.push({
-      timestamp: entry.ts,
-      label: `Custody action: ${entry.action}`,
-      detail: `${entry.actor} · ${entry.evidenceId}`,
-      evidenceId: entry.evidenceId,
-    });
-  }
-
-  return entries.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
-}
-
 export function EvidencePackPage() {
+  const { passphrase: remembered } = useVaultSession();
+  const [typedPassphrase, setTypedPassphrase] = useState('');
   const [items, setItems] = useState<EvidenceMetadata[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [custody, setCustody] = useState<CustodyEntry[]>([]);
   const [notes, setNotes] = useState('');
-  const [passphrase, setPassphrase] = useState('');
-  const [summary, setSummary] = useState<PdfSummary>();
-  const [approved, setApproved] = useState(false);
+  const [summary, setSummary] = useState<PackSummary>();
+  const [decryptConsent, setDecryptConsent] = useState(false);
+  const [summaryApproved, setSummaryApproved] = useState(false);
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const [step, setStep] = useState<PackStep>('select');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [progressLabel, setProgressLabel] = useState('');
+  const [elapsedSec, setElapsedSec] = useState(0);
   const decryptedRef = useRef<DecryptedPackItem[]>([]);
   const pdfBytesRef = useRef<Uint8Array | null>(null);
+  const pulseRef = useRef<number | null>(null);
+  const elapsedRef = useRef<number | null>(null);
+  const pulseCeilingRef = useRef(88);
+  const passphrase = (remembered || typedPassphrase).trim();
+
+  function yieldToUi() {
+    return new Promise<void>((resolve) => window.setTimeout(resolve, 40));
+  }
+
+  function stopElapsed() {
+    if (elapsedRef.current !== null) {
+      window.clearInterval(elapsedRef.current);
+      elapsedRef.current = null;
+    }
+  }
+
+  function startElapsed() {
+    stopElapsed();
+    setElapsedSec(0);
+    const started = Date.now();
+    elapsedRef.current = window.setInterval(() => {
+      setElapsedSec(Math.floor((Date.now() - started) / 1000));
+    }, 250);
+  }
+
+  function stopPulse() {
+    if (pulseRef.current !== null) {
+      window.clearInterval(pulseRef.current);
+      pulseRef.current = null;
+    }
+  }
+
+  /** Soft climb while PBKDF2/decrypt runs in the worker (no real %). */
+  function startPulse(from: number, ceiling: number) {
+    stopPulse();
+    pulseCeilingRef.current = ceiling;
+    setProgress(from);
+    pulseRef.current = window.setInterval(() => {
+      setProgress((current) => {
+        const cap = pulseCeilingRef.current;
+        if (current >= cap) return current;
+        // Faster tick so the bar visibly moves during multi-second unlocks.
+        return Math.min(cap, current + 1.2);
+      });
+    }, 120);
+  }
+
+  function resetProgress() {
+    stopPulse();
+    stopElapsed();
+    setProgress(0);
+    setProgressLabel('');
+    setElapsedSec(0);
+  }
 
   const selectedItems = useMemo(
     () => items.filter((item) => selectedIds.includes(item.id)),
@@ -110,13 +166,13 @@ export function EvidencePackPage() {
     setLoading(true);
     setError('');
 
-    const custodyPromise = listCustody().catch(() => ({
-      entries: MOCK_CUSTODY as CustodyEntry[],
-    }));
-
-    void Promise.all([evidenceRepository.list(), custodyPromise])
-      .then(([nextItems, custodyResponse]) => {
+    void Promise.all([
+      evidenceRepository.list(),
+      listCustody().catch(() => ({ entries: [] as CustodyEntry[] })),
+    ])
+      .then(([listResult, custodyResponse]) => {
         if (!active) return;
+        const nextItems = listResult.items;
         setItems(nextItems);
         setSelectedIds(nextItems.map((item) => item.id));
         setCustody(
@@ -142,6 +198,8 @@ export function EvidencePackPage() {
 
     return () => {
       active = false;
+      stopPulse();
+      stopElapsed();
       clearDecryptedRef();
       clearPdfRef();
     };
@@ -160,12 +218,14 @@ export function EvidencePackPage() {
   function resetPack() {
     clearDecryptedRef();
     clearPdfRef();
-    setPassphrase('');
     setPdfBytes(null);
     setSummary(undefined);
-    setApproved(false);
+    setDecryptConsent(false);
+    setSummaryApproved(false);
+    setBusy(false);
     setError('');
     setStatusMessage('');
+    resetProgress();
     setStep('select');
   }
 
@@ -176,104 +236,188 @@ export function EvidencePackPage() {
         : [...current, id],
     );
     setSummary(undefined);
-    setApproved(false);
+    setSummaryApproved(false);
     setError('');
   }
 
   async function prepareSummary() {
     if (!selectedItems.length) {
       setError('Select at least one evidence item.');
-      setStep('error');
       return;
     }
-    if (passphrase.trim().length < 6) {
-      setError('Enter your vault passphrase. It is used only in this browser.');
-      setStep('error');
+    if (passphrase.length < 6) {
+      setError('Enter the same vault passphrase you used when these files were saved.');
+      return;
+    }
+    if (!decryptConsent) {
+      setError('Tick the box to confirm you want to decrypt the selected items on this device.');
       return;
     }
 
     const memoryOnlyPassphrase = passphrase;
+    const total = selectedItems.length;
     clearDecryptedRef();
+    setBusy(true);
     setError('');
-    setStatusMessage('Fetching encrypted blobs…');
+    setProgress(4);
+    setProgressLabel('Starting pack preparation…');
+    setStatusMessage('');
+    startElapsed();
+    await yieldToUi();
 
     try {
       const decrypted: DecryptedPackItem[] = [];
       decryptedRef.current = decrypted;
       for (let index = 0; index < selectedItems.length; index += 1) {
         const item = selectedItems[index]!;
-        setStatusMessage(`Decrypting item ${index + 1} of ${selectedItems.length} locally…`);
+        const itemStart = 8 + (index / total) * 72;
+        const itemEnd = 8 + ((index + 1) / total) * 72;
+        const pulseCap = itemStart + (itemEnd - itemStart) * 0.92;
+
+        setProgressLabel(`Fetching ${index + 1} of ${total}: ${item.fileName}…`);
+        setProgress(itemStart);
+        await yieldToUi();
+
         const blob = await getEvidenceBlob(item.id);
-        const plain = await decryptToBytes(blob, memoryOnlyPassphrase);
+
+        setProgressLabel(
+          `Unlocking key ${index + 1} of ${total}: ${item.fileName} (slow — still working)…`,
+        );
+        startPulse(itemStart + (itemEnd - itemStart) * 0.15, pulseCap);
+        await yieldToUi();
+
+        const plain = await decryptToBytes(blob, memoryOnlyPassphrase, (stage) => {
+          if (stage === 'key') {
+            setProgressLabel(
+              `Unlocking key ${index + 1} of ${total}: ${item.fileName} (slow — still working)…`,
+            );
+          } else if (stage === 'decrypt') {
+            setProgressLabel(
+              `Decrypting bytes ${index + 1} of ${total}: ${item.fileName}…`,
+            );
+          } else if (stage === 'hash') {
+            setProgressLabel(`Verifying ${index + 1} of ${total}: ${item.fileName}…`);
+          }
+        });
+        stopPulse();
         decrypted.push({
           id: item.id,
           fileName: item.fileName,
           mime: item.mime,
-          sizeBytes: item.sizeBytes,
           sha256: item.sha256,
-          chainHash: item.chainHash,
           deviceTime: item.deviceTime,
           receivedAt: item.receivedAt,
           bytes: plain.bytes,
         });
+        setProgress(itemEnd);
+        await yieldToUi();
       }
 
-      setStatusMessage('Requesting an AI summary from metadata only…');
+      stopPulse();
+      setProgress(84);
+      setProgressLabel('Requesting metadata-only AI summary…');
+      startPulse(84, 96);
+      await yieldToUi();
       const response = await postEvidenceSummary({
         itemIds: selectedItems.map((item) => item.id),
         userNotes: notes.trim(),
+        metadata: selectedItems.map((item) => ({
+          id: item.id,
+          fileName: item.fileName,
+          mime: item.mime,
+          sha256: item.sha256,
+          chainHash: item.chainHash,
+          deviceTime: item.deviceTime,
+          receivedAt: item.receivedAt,
+          sizeBytes: item.sizeBytes,
+          source: item.source,
+        })),
       });
 
-      setSummary({
-        incident_summary: response.incident_summary || '(no summary returned)',
-        applicable_provisions: response.applicable_provisions || [],
-        approvedNotes: notes.trim(),
-      });
-      setPassphrase('');
+      stopPulse();
+      setVaultPassphrase(memoryOnlyPassphrase);
+      setTypedPassphrase('');
+      setSummary(toPdfSummary(response, notes.trim()));
+      setSummaryApproved(false);
+      setProgress(100);
+      setProgressLabel('Summary ready — review next');
       setStatusMessage('Review the metadata-only summary before generating the PDF.');
       setStep('summary');
+      resetProgress();
     } catch (prepareError) {
+      stopPulse();
       clearDecryptedRef();
-      setStep('error');
-      setError(formatError(prepareError));
+      const message = formatError(prepareError);
+      setError(
+        /passphrase|decrypt/i.test(message)
+          ? 'Wrong passphrase for these items, or they were saved with a different one. Try again, or delete and re-upload with one passphrase.'
+          : message,
+      );
       setStatusMessage('');
+      resetProgress();
+      setStep(/passphrase|decrypt/i.test(message) ? 'select' : 'error');
     } finally {
-      // Decryption does not need the passphrase after the summary request completes.
-      setPassphrase('');
+      stopPulse();
+      setBusy(false);
     }
   }
 
   async function generatePdf() {
-    if (!summary || !approved || !decryptedRef.current.length) {
+    if (!summary || !summaryApproved || !decryptedRef.current.length) {
       setError('Approve the summary before generating the evidence pack.');
       setStep('error');
       return;
     }
 
+    setBusy(true);
     setStep('generating');
     setError('');
-    setStatusMessage('Generating the PDF locally…');
+    setProgress(12);
+    setProgressLabel('Building PDF on this device…');
+    setStatusMessage('');
+    startElapsed();
+    startPulse(12, 42);
+    await yieldToUi();
 
     try {
-      // Keep team vault-pdf (also used by Assistant). Timeline stays for UI status only.
-      void timelineFor(selectedItems, custody);
+      stopPulse();
+      setProgress(45);
+      setProgressLabel('Writing exhibits and custody into the PDF…');
+      startPulse(45, 84);
+      await yieldToUi();
       const generated = await buildEvidencePdf({
-        summary: summary as PdfSummary,
+        summary,
         items: decryptedRef.current,
         custody: custody.filter((entry) => selectedIds.includes(entry.evidenceId)),
       });
+      stopPulse();
       clearPdfRef();
       pdfBytesRef.current = generated;
       setPdfBytes(generated);
+
+      setProgress(88);
+      setProgressLabel('Recording custody export…');
+      try {
+        await markEvidenceExported(selectedIds);
+      } catch {
+        // PDF still usable if custody export mark fails (in-memory demo).
+      }
+
+      setProgress(100);
+      setProgressLabel('PDF ready');
       setStatusMessage('PDF ready. Preview and download stay in this browser.');
       setStep('ready');
+      resetProgress();
     } catch (generateError) {
+      stopPulse();
       setStep('error');
       setError(formatError(generateError));
       setStatusMessage('');
+      resetProgress();
     } finally {
+      stopPulse();
       clearDecryptedRef();
-      setPassphrase('');
+      setBusy(false);
     }
   }
 
@@ -293,18 +437,24 @@ export function EvidencePackPage() {
     <section className="evidence-stack" aria-labelledby="evidence-pack-title">
       <div className="evidence-section-heading">
         <div>
-            <p className="evidence-page__eyebrow">FE-12 · synthetic demo metadata</p>
-          <h2 id="evidence-pack-title">Create Evidence Pack</h2>
+          <div className="evidence-back-row">
+            <EvidenceBackLink to={EvidenceRoutes.root} label="Back to vault" />
+          </div>
+          <p className="evidence-page__eyebrow">FE-12 · synthetic demo metadata</p>
+          <h2 id="evidence-pack-title">Make a pack</h2>
+          <p className="evidence-section-heading__supporting">
+            Choose files → unlock on this phone → get a PDF. The AI only sees names and notes you type.
+          </p>
         </div>
-        <Link className="evidence-button evidence-button--quiet" to={EvidenceRoutes.root}>
-          Back to vault
-        </Link>
       </div>
 
       <div className="evidence-panel">
         <div className="evidence-detail-privacy">
-          <strong>Plaintext stays on your device.</strong>
-          <span>Encrypted blobs are decrypted only in this browser. The AI request receives metadata and notes, never evidence bytes.</span>
+          <strong>Pack decrypts on your device.</strong>
+          <span>
+            Enter the passphrase you used when saving the files. AI only sees metadata and your notes —
+            never the recording or photo bytes.
+          </span>
         </div>
 
         {loading ? (
@@ -315,7 +465,7 @@ export function EvidencePackPage() {
               <p>Reading selectable items and custody metadata.</p>
             </div>
           </div>
-        ) : error && step !== 'error' ? (
+        ) : error && items.length === 0 ? (
           <div className="evidence-state evidence-state--error" role="alert">
             <span className="evidence-state__mark" aria-hidden>!</span>
             <div>
@@ -395,36 +545,105 @@ export function EvidencePackPage() {
                       <small>Only these notes and selected metadata are sent for the summary request. Evidence bytes are not.</small>
                     </label>
 
-                    <label className="evidence-passphrase">
-                      <span>Vault passphrase</span>
-                      <input
-                        type="password"
-                        value={passphrase}
-                        minLength={6}
-                        autoComplete="new-password"
-                        onChange={(event) => setPassphrase(event.target.value)}
-                        placeholder="At least 6 characters"
+                    {!remembered ? (
+                      <PassphraseField
+                        label="Vault passphrase"
+                        value={typedPassphrase}
+                        onChange={(value) => {
+                          setTypedPassphrase(value);
+                          if (error) setError('');
+                        }}
+                        placeholder="Same passphrase used when saving these files"
+                        disabled={busy}
                       />
-                      <small>Used only to decrypt selected blobs in memory. Never sent to the API or browser storage.</small>
-                    </label>
+                    ) : (
+                      <p className="evidence-upload-status evidence-upload-status--progress" role="status">
+                        Using the passphrase remembered in this tab.
+                      </p>
+                    )}
+
+                    {error && (
+                      <p className="evidence-upload-status evidence-upload-status--error" role="alert">
+                        {error}
+                      </p>
+                    )}
 
                     <label className="evidence-consent">
                       <input
                         type="checkbox"
-                        checked={approved}
-                        onChange={(event) => setApproved(event.target.checked)}
+                        checked={decryptConsent}
+                        onChange={(event) => setDecryptConsent(event.target.checked)}
+                        disabled={busy}
                       />
-                      <span>I approve decrypting these selected items in this browser to prepare the pack.</span>
+                      <span>I approve decrypting these selected items on this device to prepare the pack.</span>
                     </label>
+
+                    {busy && step === 'select' && (
+                      <div
+                        className="evidence-progress"
+                        role="status"
+                        aria-live="polite"
+                        aria-busy="true"
+                      >
+                        <div className="evidence-progress__header">
+                          <strong>{progressLabel || 'Working…'}</strong>
+                          <span>
+                            {Math.round(progress)}% · {elapsedSec}s
+                          </span>
+                        </div>
+                        <div className="evidence-progress__track" aria-hidden>
+                          <div
+                            className="evidence-progress__fill evidence-progress__fill--active"
+                            style={{ width: `${Math.max(6, progress)}%` }}
+                          />
+                        </div>
+                        <ol className="evidence-progress__steps">
+                          <li
+                            className={
+                              progress >= 84
+                                ? 'is-done'
+                                : progress > 4
+                                  ? 'is-current'
+                                  : ''
+                            }
+                          >
+                            Decrypt selected items
+                          </li>
+                          <li
+                            className={
+                              progress >= 100
+                                ? 'is-done'
+                                : progress >= 84
+                                  ? 'is-current'
+                                  : ''
+                            }
+                          >
+                            Request metadata summary
+                          </li>
+                          <li className={progress >= 100 ? 'is-done' : ''}>
+                            Ready to review
+                          </li>
+                        </ol>
+                        <p className="evidence-progress__note">
+                          Each file unlocks with a strong key (intentionally slow). The bar keeps
+                          moving while that runs — it is not stuck.
+                        </p>
+                      </div>
+                    )}
 
                     <div className="evidence-upload-actions">
                       <button
                         className="evidence-button evidence-button--primary"
                         type="button"
                         onClick={() => void prepareSummary()}
-                        disabled={!selectedItems.length || passphrase.trim().length < 6 || !approved}
+                        disabled={
+                          busy ||
+                          !selectedItems.length ||
+                          !decryptConsent ||
+                          passphrase.length < 6
+                        }
                       >
-                        Fetch, decrypt &amp; prepare summary
+                        {busy ? 'Please wait…' : 'Prepare summary'}
                       </button>
                       <span className="evidence-upload-hint">Nothing is sent until the summary request, and that request contains metadata only.</span>
                     </div>
@@ -457,16 +676,22 @@ export function EvidencePackPage() {
                 <label className="evidence-consent">
                   <input
                     type="checkbox"
-                    checked={approved}
-                    onChange={(event) => setApproved(event.target.checked)}
+                    checked={summaryApproved}
+                    onChange={(event) => setSummaryApproved(event.target.checked)}
+                    disabled={busy}
                   />
                   <span>I approve this summary and the selected metadata for inclusion in the PDF.</span>
                 </label>
                 <div className="evidence-button-row">
-                  <button className="evidence-button evidence-button--primary" type="button" onClick={() => void generatePdf()} disabled={!approved}>
-                    Approve &amp; generate PDF
+                  <button
+                    className="evidence-button evidence-button--primary"
+                    type="button"
+                    onClick={() => void generatePdf()}
+                    disabled={busy || !summaryApproved}
+                  >
+                    {busy ? 'Please wait…' : 'Approve & generate PDF'}
                   </button>
-                  <button className="evidence-button evidence-button--quiet" type="button" onClick={resetPack}>
+                  <button className="evidence-button evidence-button--quiet" type="button" onClick={resetPack} disabled={busy}>
                     Start over
                   </button>
                 </div>
@@ -474,12 +699,40 @@ export function EvidencePackPage() {
             )}
 
             {step === 'generating' && (
-              <div className="evidence-state" role="status" aria-live="polite">
-                <span className="evidence-state__mark" aria-hidden>…</span>
-                <div>
-                  <h3>Generating PDF locally…</h3>
-                  <p>{statusMessage}</p>
+              <div
+                className="evidence-progress"
+                role="status"
+                aria-live="polite"
+                aria-busy="true"
+              >
+                <div className="evidence-progress__header">
+                  <strong>{progressLabel || 'Generating PDF…'}</strong>
+                  <span>
+                    {Math.round(progress)}% · {elapsedSec}s
+                  </span>
                 </div>
+                <div className="evidence-progress__track" aria-hidden>
+                  <div
+                    className="evidence-progress__fill evidence-progress__fill--active"
+                    style={{ width: `${Math.max(6, progress)}%` }}
+                  />
+                </div>
+                <ol className="evidence-progress__steps">
+                  <li className={progress >= 88 ? 'is-done' : 'is-current'}>
+                    Build PDF pages
+                  </li>
+                  <li
+                    className={
+                      progress >= 100 ? 'is-done' : progress >= 88 ? 'is-current' : ''
+                    }
+                  >
+                    Record custody export
+                  </li>
+                  <li className={progress >= 100 ? 'is-done' : ''}>Ready to download</li>
+                </ol>
+                <p className="evidence-progress__note">
+                  PDF generation stays on this device. The bar keeps moving while it builds.
+                </p>
               </div>
             )}
 
@@ -513,7 +766,11 @@ export function EvidencePackPage() {
               </div>
             )}
 
-            {statusMessage && step !== 'ready' && step !== 'generating' && step !== 'error' && (
+            {statusMessage &&
+              !busy &&
+              step !== 'ready' &&
+              step !== 'generating' &&
+              step !== 'error' && (
               <p className="evidence-upload-status evidence-upload-status--progress" role="status" aria-live="polite">
                 {statusMessage}
               </p>

@@ -76,6 +76,7 @@ export const CustodyActionSchema = z.enum([
   'exported',
   'shared',
   'scanned',
+  'deleted',
 ]);
 
 export const CustodyEntrySchema = z.object({
@@ -92,8 +93,9 @@ export const CustodyEntrySchema = z.object({
 export const EvidenceUploadResponseSchema = z.object({
   id: z.string(),
   sha256: z.string(),
-  chainHash: z.string().optional(),
   receivedAt: z.string(),
+  chainHash: z.string().optional(),
+  persistence: z.enum(['supabase', 'memory']).optional(),
 });
 
 export const CustodyListResponseSchema = z.object({

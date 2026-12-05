@@ -7,6 +7,10 @@ import {
   MAX_AUDIO_VIDEO_BYTES,
   MAX_IMAGE_BYTES,
 } from '../../lib/vault-crypto';
+import { setVaultPassphrase } from '../../lib/vault-session';
+import { EvidenceBackLink } from './EvidenceBackLink';
+import { PassphraseField } from './PassphraseField';
+import { useVaultSession } from './useVaultSession';
 
 type UploadStatus = 'idle' | 'encrypting' | 'uploading' | 'success' | 'error';
 
@@ -43,17 +47,18 @@ function formatUploadError(error: unknown) {
 
 export function EvidenceAddPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { passphrase: remembered } = useVaultSession();
+  const [typedPassphrase, setTypedPassphrase] = useState('');
   const [consent, setConsent] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
-  const [passphrase, setPassphrase] = useState('');
   const [status, setStatus] = useState<UploadStatus>('idle');
   const [statusMessage, setStatusMessage] = useState('');
   const [error, setError] = useState('');
   const [results, setResults] = useState<EvidenceUploadResponse[]>([]);
 
+  const passphrase = (remembered || typedPassphrase).trim();
   const isBusy = status === 'encrypting' || status === 'uploading';
-  const canUpload =
-    consent && files.length > 0 && passphrase.trim().length >= 6 && !isBusy;
+  const canUpload = consent && files.length > 0 && passphrase.length >= 6 && !isBusy;
 
   function chooseFiles() {
     fileInputRef.current?.click();
@@ -92,8 +97,8 @@ export function EvidenceAddPage() {
       setStatus('error');
       return;
     }
-    if (passphrase.trim().length < 6) {
-      setError('Enter your vault passphrase. It stays in memory and is never sent.');
+    if (passphrase.length < 6) {
+      setError('Enter a vault passphrase (at least 6 characters). Use the same one every time.');
       setStatus('error');
       return;
     }
@@ -134,17 +139,18 @@ export function EvidenceAddPage() {
         setResults([...uploaded]);
       }
 
+      setVaultPassphrase(memoryOnlyPassphrase);
+      setTypedPassphrase('');
       setStatus('success');
-      setStatusMessage(`${uploaded.length} item${uploaded.length === 1 ? '' : 's'} uploaded.`);
+      setStatusMessage(
+        `${uploaded.length} item${uploaded.length === 1 ? '' : 's'} encrypted and uploaded. Remember this passphrase to listen later.`,
+      );
       setFiles([]);
       if (fileInputRef.current) fileInputRef.current.value = '';
     } catch (uploadError) {
       setStatus('error');
       setError(formatUploadError(uploadError));
       setStatusMessage(uploaded.length ? `${uploaded.length} item(s) uploaded before the error.` : '');
-    } finally {
-      // The passphrase is held only by this component while this operation runs.
-      setPassphrase('');
     }
   }
 
@@ -152,29 +158,38 @@ export function EvidenceAddPage() {
     <section className="evidence-stack" aria-labelledby="evidence-add-title">
       <div className="evidence-section-heading">
         <div>
-          <p className="evidence-page__eyebrow">FE-11 · choose carefully</p>
-          <h2 id="evidence-add-title">Add Evidence</h2>
+          <div className="evidence-back-row">
+            <EvidenceBackLink to={EvidenceRoutes.root} label="Back to vault" />
+          </div>
+          <h2 id="evidence-add-title">Save a file</h2>
+          <p className="evidence-section-heading__supporting">
+            Pick files → lock with your secret phrase → only the locked copy is uploaded.
+          </p>
         </div>
-        <Link className="evidence-button evidence-button--quiet" to={EvidenceRoutes.root}>
-          Back to vault
-        </Link>
       </div>
 
       <div className="evidence-panel">
-        <ol className="evidence-steps">
-          <li className="is-current">
-            <strong>Choose</strong>
-            <span>Select only the files you want to preserve.</span>
-          </li>
-          <li>
-            <strong>Encrypt on device</strong>
-            <span>SHA-256, PBKDF2-SHA256, and AES-256-GCM run in this browser.</span>
-          </li>
-          <li>
-            <strong>Upload ciphertext</strong>
-            <span>The API receives ciphertext and metadata, never your passphrase.</span>
-          </li>
-        </ol>
+        <div className="evidence-detail-privacy">
+          <strong>Use one secret phrase for everything.</strong>
+          <span>
+            Write it down offline. Same phrase for Sync recordings. We cannot reset it if you lose it.
+          </span>
+        </div>
+
+        {!remembered ? (
+          <PassphraseField
+            label="Your secret phrase"
+            value={typedPassphrase}
+            onChange={setTypedPassphrase}
+            placeholder="At least 6 characters — same every time"
+            hint="Eye icon = peek at what you typed. Never share this phrase."
+            disabled={isBusy}
+          />
+        ) : (
+          <p className="evidence-upload-status evidence-upload-status--progress" role="status">
+            Using the phrase already remembered in this tab.
+          </p>
+        )}
 
         <label className="evidence-consent">
           <input
@@ -236,20 +251,6 @@ export function EvidenceAddPage() {
           </section>
         )}
 
-        <label className="evidence-passphrase">
-          <span>Vault passphrase</span>
-          <input
-            type="password"
-            value={passphrase}
-            minLength={6}
-            autoComplete="new-password"
-            onChange={(event) => setPassphrase(event.target.value)}
-            placeholder="At least 6 characters"
-            disabled={isBusy}
-          />
-          <small>Memory only. It is never added to the request or browser storage.</small>
-        </label>
-
         <div className="evidence-upload-actions">
           <button
             className="evidence-button evidence-button--primary"
@@ -260,7 +261,7 @@ export function EvidenceAddPage() {
             {isBusy ? 'Working…' : 'Encrypt & upload'}
           </button>
           <span className="evidence-upload-hint">
-            {consent ? 'Upload is ready when files and a passphrase are provided.' : 'Consent is required before upload.'}
+            {consent ? 'Ready when files are selected.' : 'Consent is required before upload.'}
           </span>
         </div>
 
@@ -292,6 +293,14 @@ export function EvidenceAddPage() {
                 </li>
               ))}
             </ul>
+            <div className="evidence-button-row">
+              <Link className="evidence-button evidence-button--primary" to={EvidenceRoutes.root}>
+                View vault
+              </Link>
+              <Link className="evidence-button evidence-button--quiet" to={EvidenceRoutes.pack}>
+                Create pack
+              </Link>
+            </div>
           </section>
         )}
       </div>

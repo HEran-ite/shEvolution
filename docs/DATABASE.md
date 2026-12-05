@@ -4,6 +4,8 @@ All user tables: **RLS on**, policy `user_id = auth.uid()` (or equivalent join).
 
 Migrations live in `supabase/migrations/` as numbered SQL files. Never “fix” schema only in the dashboard for demo — add a migration.
 
+Apply `20261205140000_oauth_tokens.sql` (Gmail) and `20261205150000_evidence_vault.sql` (Evidence) in the Supabase SQL editor (or CLI) before relying on durable OAuth tokens or Evidence Storage.
+
 ## Tables
 
 ### profiles

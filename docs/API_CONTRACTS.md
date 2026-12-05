@@ -51,13 +51,14 @@ Citations: `{ instrument, article, url }`
 
 | Method | Path | Body | Response |
 |--------|------|------|----------|
-| POST | `/api/evidence` | multipart `ciphertext` plus `{ consent: "true", sha256, deviceTime, mime, source, fileName, sizeBytes, salt, iv }` | `{ id, sha256, chainHash, receivedAt }` |
-| GET | `/api/evidence` | — | `{ items: EvidenceMetadata[] }`; metadata only |
-| GET | `/api/evidence/:id/blob` | — | `{ id, sha256, mime, fileName, sizeBytes, deviceTime?, receivedAt, salt, iv, signedUrl?, ciphertextB64?, expiresAt? }`; ciphertext via signed URL (60s) when Storage is wired, or blob fields for local demo |
+| POST | `/api/evidence` | multipart `ciphertext` plus `{ consent: "true", sha256, deviceTime, mime, source, fileName, sizeBytes, salt, iv }` | `{ id, sha256, chainHash, receivedAt, persistence: "supabase"\|"memory" }` — durable when signed-in + `SUPABASE_SERVICE_ROLE_KEY`; otherwise in-memory demo |
+| GET | `/api/evidence` | — | `{ items: EvidenceMetadata[], persistence }`; metadata only |
+| GET | `/api/evidence/:id/blob` | — | `{ id, sha256, mime, fileName, sizeBytes, deviceTime?, receivedAt, salt, iv, signedUrl?, ciphertextB64?, expiresAt? }`; durable vault returns a 60s Storage signed URL; memory demo returns `ciphertextB64` |
+| DELETE | `/api/evidence/:id` | — | `{ id, custody }` — removes ciphertext (+ Storage object when durable); appends custody action `deleted` |
 | GET | `/api/custody` | optional `?evidenceId=` | `{ entries: CustodyEntry[] }` |
-| GET | `/api/custody/verify` | — | `{ valid, brokenAt? }` |
+| GET | `/api/custody/verify` | — | `{ mode, ok, rows? }` — recomputes durable chain via `verify_custody_chain` |
 | POST | `/api/evidence/exported` | `{ itemIds[] }` | `{ entries: CustodyEntry[] }` |
-| POST | `/api/evidence/summary` | `{ itemIds[], userNotes?, metadata? }` | court-oriented pack JSON: `document_title`, `purpose`, `methodology`, `factual_narrative` (+ `incident_summary` alias), `chronology[]`, `conduct_labels[]`, `exhibit_schedule[]` (EX-00N, sha256, times), `integrity_statement`, `authentication_notes` (Proc. 958/2016 Arts. 33–34 when retrieved), `applicable_provisions[]` (`instrument`,`article`,`relevance`), `limitations`, `disclaimer` |
+| POST | `/api/evidence/summary` | `{ itemIds[], userNotes?, metadata? }` | court-oriented pack JSON: `document_title`, `purpose`, `methodology`, `factual_narrative` (+ `incident_summary` alias), `chronology[]`, `conduct_labels[]`, `exhibit_schedule[]` (EX-00N, sha256, times), `integrity_statement`, `authentication_notes` (Proc. 958/2016 Arts. 33–34 when retrieved), `applicable_provisions[]` (`instrument`,`article`,`relevance`), `limitations`, `disclaimer`, `summary_source` (`llm` \| `metadata_fallback`). If Gemini/RAG fails, returns a deterministic metadata-only fallback so FE-12 pack generation still works. |
 
 All evidence and custody routes require a verified Supabase JWT when Auth is enabled. The API derives `user_id` from that JWT and never accepts it from request data. The summary request contains selected item IDs and user-approved notes (plus optional client metadata for the demo pack). Passphrases and plaintext evidence are not accepted on upload/summary.
 
