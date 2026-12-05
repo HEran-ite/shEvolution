@@ -1,5 +1,7 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { APP_PUBLIC_NAME, WebRoutes } from '@biruh-enat/shared';
+import { useAuth } from '../features/auth/hooks/useAuth';
 import { QuickExitButton } from './QuickExitButton';
 import {
   NavIconAssistant,
@@ -11,100 +13,41 @@ import {
   NavIconSync,
 } from './NavIcons';
 
-const primaryNav = [
-  { to: WebRoutes.home, label: 'Home' },
-  { to: WebRoutes.assistant, label: 'Assistant' },
-  { to: WebRoutes.exposure, label: 'Exposure' },
-  { to: WebRoutes.evidence, label: 'Evidence' },
-  { to: WebRoutes.stopncii, label: 'StopNCII' },
-  { to: WebRoutes.sos, label: 'Sync' },
-  { to: WebRoutes.settings, label: 'Settings' },
-];
-
-const mobileNav = [
-  { to: WebRoutes.home, label: 'Home', Icon: NavIconHome },
-  { to: WebRoutes.assistant, label: 'Assistant', Icon: NavIconAssistant },
-  { to: WebRoutes.exposure, label: 'Exposure', Icon: NavIconExposure },
-  { to: WebRoutes.evidence, label: 'Evidence', Icon: NavIconEvidence },
-  { to: WebRoutes.stopncii, label: 'StopNCII', Icon: NavIconStopNcii },
-  { to: WebRoutes.sos, label: 'Sync', Icon: NavIconSync },
-  { to: WebRoutes.settings, label: 'Settings', Icon: NavIconSettings },
-];
-
 export function AppShell() {
-  const { pathname } = useLocation();
-  const onAssistant = pathname.startsWith(WebRoutes.assistant);
-  const onExposure = pathname.startsWith(WebRoutes.exposure);
-  const onStopNcii = pathname.startsWith(WebRoutes.stopncii);
-  const contextual = onAssistant
-    ? {
-        title: 'Your AI companion',
-        subtitle: null,
-        status: 'Ready',
-      }
-    : onExposure
-      ? {
-          title: 'Your Exposure Chain',
-          subtitle: 'See what your public information might reveal.',
-          status: null as string | null,
-        }
-      : onStopNcii
-        ? {
-            title: 'StopNCII Guide',
-            subtitle: 'Protect intimate media using on-device hashing.',
-            status: 'Private',
-          }
-        : null;
+  const { t } = useTranslation();
+  const { isAuthenticated, user } = useAuth();
+
+  const primaryNav = [
+    { to: WebRoutes.home, label: t('nav.home') },
+    { to: WebRoutes.assistant, label: t('nav.assistant') },
+    { to: WebRoutes.exposure, label: t('nav.exposure') },
+    { to: WebRoutes.evidence, label: t('nav.evidence') },
+    { to: WebRoutes.stopncii, label: t('nav.stopncii') },
+    { to: WebRoutes.sos, label: t('nav.sync') },
+    { to: WebRoutes.settings, label: t('nav.settings') },
+  ];
+
+  const mobileNav = [
+    { to: WebRoutes.home, label: t('nav.home'), Icon: NavIconHome },
+    { to: WebRoutes.assistant, label: t('nav.assistant'), Icon: NavIconAssistant },
+    { to: WebRoutes.exposure, label: t('nav.exposure'), Icon: NavIconExposure },
+    { to: WebRoutes.evidence, label: t('nav.evidence'), Icon: NavIconEvidence },
+    { to: WebRoutes.stopncii, label: t('nav.stopncii'), Icon: NavIconStopNcii },
+    { to: WebRoutes.sos, label: t('nav.sync'), Icon: NavIconSync },
+    { to: WebRoutes.settings, label: t('nav.settings'), Icon: NavIconSettings },
+  ];
 
   return (
     <div className="shell">
       <header className="shell__header">
         <div className="shell__header-inner">
           <div className="shell__brand">
-            {contextual ? (
-              <>
-                <NavLink
-                  to={WebRoutes.home}
-                  className="shell__back"
-                  aria-label="Back to Home"
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden
-                  >
-                    <path d="M15 18 9 12l6-6" />
-                  </svg>
-                </NavLink>
-                <div className="shell__titles">
-                  <div className="shell__title-stack">
-                    <span className="shell__page-title">{contextual.title}</span>
-                    {contextual.subtitle ? (
-                      <span className="shell__page-sub">{contextual.subtitle}</span>
-                    ) : null}
-                  </div>
-                  {contextual.status ? (
-                    <span className="shell__ready">
-                      <span className="shell__ready-dot" aria-hidden />
-                      {contextual.status}
-                    </span>
-                  ) : null}
-                </div>
-              </>
-            ) : (
-              <NavLink to={WebRoutes.home} className="shell__logo">
-                <span className="shell__logo-mark" aria-hidden>
-                  ✦
-                </span>
-                <span className="shell__logo-text">{APP_PUBLIC_NAME}</span>
-              </NavLink>
-            )}
+            <NavLink to={WebRoutes.home} className="shell__logo">
+              <span className="shell__logo-mark" aria-hidden>
+                ✦
+              </span>
+              <span className="shell__logo-text">{APP_PUBLIC_NAME}</span>
+            </NavLink>
           </div>
 
           <nav className="shell__desktop-nav" aria-label="Primary">
@@ -123,7 +66,15 @@ export function AppShell() {
           </nav>
 
           <div className="shell__actions">
-            <span className="shell__private" role="status">
+            {!isAuthenticated ? (
+              <NavLink
+                to={WebRoutes.login}
+                className="shell__account shell__account--signin"
+              >
+                {t('common.signIn')}
+              </NavLink>
+            ) : null}
+            <span className="shell__private" role="status" title={user?.email}>
               <svg
                 width="13"
                 height="13"
@@ -138,7 +89,7 @@ export function AppShell() {
                 <rect x="5" y="11" width="14" height="10" rx="2" />
                 <path d="M8 11V8a4 4 0 0 1 8 0v3" />
               </svg>
-              Private
+              {t('common.private')}
             </span>
             <QuickExitButton />
           </div>
@@ -220,24 +171,6 @@ const shellCss = `
   min-width: 0;
   flex: 1;
 }
-.shell__back, .shell__logo-mark {
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: var(--radius-full);
-  background: var(--color-lavender);
-  color: var(--color-primary);
-  border: 1px solid color-mix(in srgb, var(--color-outline-variant) 80%, transparent);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  flex-shrink: 0;
-  box-shadow: var(--shadow-sm);
-  transition: transform 160ms ease, background 160ms ease;
-}
-.shell__back:active, .shell__logo:active .shell__logo-mark {
-  transform: scale(0.96);
-}
 .shell__logo {
   display: inline-flex;
   align-items: center;
@@ -247,11 +180,21 @@ const shellCss = `
   min-width: 0;
 }
 .shell__logo-mark {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-full);
   background: linear-gradient(145deg, var(--color-secondary), var(--color-primary));
   color: #fff;
   border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   box-shadow: 0 6px 16px rgb(109 40 217 / 22%);
   font-size: 1rem;
+}
+.shell__logo:active .shell__logo-mark {
+  transform: scale(0.96);
 }
 .shell__logo-text {
   font-family: var(--font-display);
@@ -262,56 +205,6 @@ const shellCss = `
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.shell__titles {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-.shell__title-stack {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.shell__page-title {
-  font-weight: 650;
-  font-size: clamp(0.95rem, 3.6vw, 1.05rem);
-  color: var(--color-primary);
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.shell__page-sub {
-  display: none;
-  font-size: 0.75rem;
-  color: var(--color-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@media (min-width: 640px) {
-  .shell__page-sub { display: block; }
-}
-.shell__ready {
-  display: none;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.25rem 0.7rem;
-  border-radius: var(--radius-full);
-  background: var(--color-privacy-container);
-  color: var(--color-on-privacy-container);
-  border: 1px solid var(--color-privacy-border);
-  font-size: 0.72rem;
-  font-weight: 650;
-}
-.shell__ready-dot {
-  width: 0.4rem;
-  height: 0.4rem;
-  border-radius: 50%;
-  background: var(--color-privacy);
-  box-shadow: 0 0 0 3px rgb(36 99 88 / 18%);
 }
 .shell__desktop-nav {
   display: none;
@@ -341,6 +234,26 @@ const shellCss = `
   align-items: center;
   gap: var(--space-2);
   flex-shrink: 0;
+}
+.shell__account {
+  display: inline-flex;
+  height: 2.4rem;
+  padding: 0 0.9rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-outline-variant);
+  background: var(--color-surface-lowest);
+  color: var(--color-primary);
+  text-decoration: none;
+  font-size: 0.75rem;
+  font-weight: 650;
+  align-items: center;
+  white-space: nowrap;
+}
+.shell__account--signin {
+  background: var(--color-primary);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgb(109 40 217 / 22%);
 }
 .shell__private {
   display: none;
@@ -463,10 +376,6 @@ const shellCss = `
 .shell__mobile-link.is-active .shell__mobile-label {
   color: var(--color-primary);
   font-weight: 500;
-}
-
-@media (min-width: 640px) {
-  .shell__ready { display: inline-flex; }
 }
 @media (min-width: 1024px) {
   .shell__desktop-nav { display: flex; }

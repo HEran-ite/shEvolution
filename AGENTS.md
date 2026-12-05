@@ -2,7 +2,7 @@
 
 Read this file **before** writing or editing any code in this repository. Then read `ARCHITECTURE.md`. Feature work also requires the matching file under `docs/features/`.
 
-You are building **Daily Notes** (internal: Biruh-Enat): a privacy-first safety companion for Ethiopian women. The visible app name must stay neutral.
+You are building **SHEvolution** (internal: Biruh-Enat): a privacy-first safety companion for Ethiopian women. Keep chrome neutral (no GBV / abuse terms in title/manifest).
 
 ---
 
@@ -11,7 +11,7 @@ You are building **Daily Notes** (internal: Biruh-Enat): a privacy-first safety 
 1. Follow the monorepo layout in `ARCHITECTURE.md` — put code in the correct `apps/web`, `apps/api`, or `packages/shared` path.
 2. Prefer editing `packages/shared` when adding types, enums, Zod schemas, route paths, or error codes used by more than one place.
 3. Mobile-first UI. Primary breakpoint thinking starts at ~360–400px.
-4. Keep the product name **Daily Notes** in manifest, title, favicon, and home-screen label. No GBV / abuse terms in chrome.
+4. Keep the product name **SHEvolution** in manifest, title, favicon, and home-screen label. No GBV / abuse terms in chrome.
 5. Preserve quick-exit and PIN/decoy flows; never remove or bypass them.
 6. Use synthetic / fictional data only in demos, seeds, and screenshots.
 7. Match existing patterns (API client, error shape, feature folder structure) instead of inventing parallel ones.

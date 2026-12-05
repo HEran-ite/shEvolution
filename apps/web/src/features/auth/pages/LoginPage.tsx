@@ -1,12 +1,13 @@
-
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { WebRoutes } from "@biruh-enat/shared";
 import { AuthLayout } from "../components/AuthLayout";
 import { useAuth } from "../hooks/useAuth";
 import styles from "./LoginPage.module.css";
 
 export function LoginPage() {
+  const { t } = useTranslation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -20,7 +21,7 @@ export function LoginPage() {
     setError("");
 
     if (!email.trim() || !password) {
-      setError("Please enter your email and password.");
+      setError(t("auth.needEmailPassword"));
       return;
     }
 
@@ -36,27 +37,21 @@ export function LoginPage() {
         err instanceof Error ? err.message.toLowerCase() : "";
 
       if (errorMessage.includes("invalid login credentials")) {
-        setError("Incorrect email or password. Please try again.");
+        setError(t("auth.incorrectCredentials"));
       } else if (errorMessage.includes("email not confirmed")) {
-        setError(
-          "Please confirm your email address before signing in.",
-        );
+        setError(t("auth.emailNotConfirmed"));
       } else if (
         errorMessage.includes("rate limit") ||
         errorMessage.includes("too many requests")
       ) {
-        setError(
-          "Too many login attempts. Please wait a moment and try again.",
-        );
+        setError(t("auth.rateLimited"));
       } else if (
         errorMessage.includes("network") ||
         errorMessage.includes("fetch")
       ) {
-        setError(
-          "Unable to connect. Please check your internet connection and try again.",
-        );
+        setError(t("auth.networkError"));
       } else {
-        setError("Unable to sign in. Please try again.");
+        setError(t("auth.signInFailed"));
       }
     }
   };
@@ -65,13 +60,11 @@ export function LoginPage() {
     <AuthLayout>
       <div className={styles.login}>
         <div className={styles.heading}>
-          <span className={styles.welcome}>WELCOME BACK</span>
+          <span className={styles.welcome}>{t("auth.welcomeBack")}</span>
 
-          <h2>Sign in to Daily Notes</h2>
+          <h2>{t("auth.signInTitle")}</h2>
 
-          <p>
-            Continue to your account and access your digital safety support.
-          </p>
+          <p>{t("auth.signInBody")}</p>
         </div>
 
         <form className={styles.form} onSubmit={handleSubmit}>
@@ -82,12 +75,12 @@ export function LoginPage() {
           )}
 
           <div className={styles.field}>
-            <label htmlFor="email">Email address</label>
+            <label htmlFor="email">{t("auth.email")}</label>
 
             <input
               id="email"
               type="email"
-              placeholder="Enter your email address"
+              placeholder={t("auth.emailPlaceholder")}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               autoComplete="email"
@@ -97,10 +90,10 @@ export function LoginPage() {
 
           <div className={styles.field}>
             <div className={styles.passwordLabel}>
-              <label htmlFor="password">Password</label>
+              <label htmlFor="password">{t("auth.password")}</label>
 
               <Link to="/forgot-password" className={styles.forgotLink}>
-                Forgot password?
+                {t("auth.forgotPassword")}
               </Link>
             </div>
 
@@ -108,7 +101,7 @@ export function LoginPage() {
               <input
                 id="password"
                 type={showPassword ? "text" : "password"}
-                placeholder="Enter your password"
+                placeholder={t("auth.passwordPlaceholder")}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete="current-password"
@@ -119,9 +112,11 @@ export function LoginPage() {
                 type="button"
                 className={styles.showPassword}
                 onClick={() => setShowPassword((current) => !current)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-label={
+                  showPassword ? t("auth.hidePassword") : t("auth.showPassword")
+                }
               >
-                {showPassword ? "Hide" : "Show"}
+                {showPassword ? t("common.hide") : t("common.show")}
               </button>
             </div>
           </div>
@@ -131,19 +126,16 @@ export function LoginPage() {
             className={styles.submitButton}
             disabled={isLoading}
           >
-            {isLoading ? "Signing in..." : "Sign in"}
+            {isLoading ? t("auth.signingIn") : t("common.signIn")}
           </button>
         </form>
 
         <div className={styles.registerPrompt}>
-          <span>Don't have an account?</span>
-          <Link to="/register">Create an account</Link>
+          <span>{t("auth.noAccount")}</span>
+          <Link to="/register">{t("auth.createAccount")}</Link>
         </div>
 
-        <p className={styles.securityNote}>
-          Your safety and privacy matter. Your account information should always
-          remain protected.
-        </p>
+        <p className={styles.securityNote}>{t("auth.securityNote")}</p>
       </div>
     </AuthLayout>
   );

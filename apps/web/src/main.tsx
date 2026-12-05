@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { AuthProvider } from './features/auth/context/AuthContext';
+import './i18n';
 import './styles/tokens.css';
 import './styles/base.css';
 

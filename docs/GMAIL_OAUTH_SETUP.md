@@ -8,7 +8,7 @@ Demo inbox works without Google. For **live** Gmail (headers + snippets only):
 2. **APIs & Services → Library** → enable **Gmail API**.
 3. **APIs & Services → OAuth consent screen**
    - User type: **External**
-   - App name: `Daily Notes`
+   - App name: `SHEvolution`
    - Add scopes: `https://www.googleapis.com/auth/gmail.readonly`
    - **Publishing status: Testing**
    - **Test users**: add every Gmail address you will connect (required for sensitive scopes).
@@ -42,7 +42,7 @@ OAuth **callback** must hit **Render** directly (listed in Google redirect URIs)
 
 ## 4. App flow
 
-1. Sign in to Daily Notes (Supabase Auth).
+1. Sign in to SHEvolution (Supabase Auth).
 2. Assistant → consent → **Connect real Gmail**.
 3. Google consent → return to `/assistant?gmail=1` → daily brief in chat.
 

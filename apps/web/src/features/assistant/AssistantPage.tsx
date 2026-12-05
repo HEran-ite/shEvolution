@@ -1,7 +1,21 @@
 /** Owner: Heran — FE-5 / FE-6 / FE-7 · docs/features/F1-assistant-exposure.md */
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { WebRoutes } from '@biruh-enat/shared';
+import { useTranslation } from 'react-i18next';
+import {
+  LANG_LABELS,
+  SUPPORTED_LANGS,
+  WebRoutes,
+  isLang,
+  type Lang,
+} from '@biruh-enat/shared';
+import i18n from '../../i18n';
+import {
+  LANG_CHANGE_EVENT,
+  LANG_STORAGE_KEY,
+  getStoredLang,
+  setStoredLang,
+} from '../../lib/lang';
 import {
   beginGmailOAuth,
   connectGmailDemo,
@@ -21,6 +35,11 @@ import {
   type GmailOAuthStatus,
 } from '../../lib/api';
 import { useAuth } from '../auth/hooks/useAuth';
+import {
+  loadEncryptedChat,
+  saveEncryptedChat,
+  toStoredThreadItems,
+} from '../../lib/chat-store';
 import { decryptToBytes, encryptFile } from '../../lib/vault-crypto';
 import { buildEvidencePdf } from '../../lib/vault-pdf';
 import { speakText, stopSpeaking } from '../../lib/tts';
@@ -35,20 +54,17 @@ import './assistant.css';
 
 const PASS_KEY = 'shevolution_vault_pass';
 const LIVE_KEY = 'shevolution_live_talk';
-const LANG_KEY = 'shevolution_lang';
 const GMAIL_CONSENT_KEY = 'shevolution_gmail_consent';
 
 /** Wait this long after she stops talking before sending (lets her finish). */
 const SPEECH_END_MS = 1600;
 
-const SUGGESTIONS = [
-  'Help me plan my day',
-  'What privacy tips should I know?',
-  'Can you explain GBV support options?',
-  'What does Ethiopian law say about online rights?',
-];
-
-const EMAIL_UPDATE_SUGGESTION = "Today's email update";
+const SUGGESTION_KEYS = [
+  'assistant.suggestionPlanDay',
+  'assistant.suggestionPrivacy',
+  'assistant.suggestionGbv',
+  'assistant.suggestionLaw',
+] as const;
 
 /** User wants the in-app court PDF — do not send these to chat LLM. */
 function isEvidencePdfIntent(text: string): boolean {
@@ -78,32 +94,12 @@ function isSkipIntent(text: string): boolean {
 }
 
 /** Short intake before generating the counsel PDF (consent + situation). */
-const PACK_INTAKE_QUESTIONS: Array<{ key: string; label: string; prompt: string }> = [
-  {
-    key: 'what_happened',
-    label: 'What the materials show',
-    prompt:
-      'Before I prepare the PDF, I need to understand the situation — only what you choose to share.\n\n1/4 — In a few sentences, what do these screenshots show? (Say “skip” for any question, or “cancel” to stop.)',
-  },
-  {
-    key: 'when',
-    label: 'Approximate timing',
-    prompt:
-      '2/4 — About when did this happen, or when did you save these? (a date, period, or “not sure”)',
-  },
-  {
-    key: 'channel',
-    label: 'Channel / platform',
-    prompt:
-      '3/4 — Where did this happen online? (Telegram, SMS, Facebook, Instagram, email, other…)',
-  },
-  {
-    key: 'intended_use',
-    label: 'Intended use',
-    prompt:
-      '4/4 — Who is this pack mainly for right now? (lawyer / EWLA, police, keep for myself, or other). After this I’ll prepare the PDF.',
-  },
-];
+const PACK_INTAKE_KEYS = [
+  { key: 'what_happened', labelKey: 'assistant.intake_what_label', promptKey: 'assistant.intake_what_prompt' },
+  { key: 'when', labelKey: 'assistant.intake_when_label', promptKey: 'assistant.intake_when_prompt' },
+  { key: 'channel', labelKey: 'assistant.intake_channel_label', promptKey: 'assistant.intake_channel_prompt' },
+  { key: 'intended_use', labelKey: 'assistant.intake_use_label', promptKey: 'assistant.intake_use_prompt' },
+] as const;
 
 type PackIntake = {
   evidenceIds: string[];
@@ -124,13 +120,6 @@ const STT_LANG: Record<string, string> = {
   am: 'am-ET',
   om: 'en-US', // Latin Oromo; Chrome rarely supports om-ET
   ti: 'am-ET', // Ge'ez script STT via Amharic engine
-};
-
-const LANG_LABEL: Record<string, string> = {
-  en: 'English',
-  am: 'አማርኛ',
-  om: 'Afaan Oromoo',
-  ti: 'ትግርኛ',
 };
 
 type ThreadItem =
@@ -175,8 +164,18 @@ function isImageFile(file: File) {
   return /\.(png|jpe?g|gif|webp|bmp|heic|heif)$/i.test(file.name || '');
 }
 
+function makeWelcomeItem(text: string): ThreadItem {
+  return {
+    id: 'welcome',
+    kind: 'assistant',
+    text,
+    time: nowLabel(),
+  };
+}
+
 export function AssistantPage() {
-  const { isAuthenticated } = useAuth();
+  const { t } = useTranslation();
+  const { user, isAuthenticated } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const threadRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -187,10 +186,7 @@ export function AssistantPage() {
   const speechTimerRef = useRef<number | null>(null);
   const ignoreSpeechRef = useRef(false);
 
-  const [lang, setLang] = useState(() => {
-    const saved = localStorage.getItem(LANG_KEY) || 'en';
-    return LANG_BCP47[saved] ? saved : 'en';
-  });
+  const [lang, setLang] = useState<Lang>(() => getStoredLang());
   const langRef = useRef(lang);
   langRef.current = lang;
   const [input, setInput] = useState('');
@@ -218,20 +214,71 @@ export function AssistantPage() {
   const [packIntake, setPackIntake] = useState<PackIntake | null>(null);
   const packIntakeRef = useRef<PackIntake | null>(null);
   packIntakeRef.current = packIntake;
-  const [items, setItems] = useState<ThreadItem[]>([
-    {
-      id: 'welcome',
-      kind: 'assistant',
-      text: "Hi sister — I'm your daily assistant. Ask me anything: your day, questions, privacy, or GBV-related info when you need it. You've got this.",
-      time: nowLabel(),
-    },
-  ]);
+  const [items, setItems] = useState<ThreadItem[]>(() => [makeWelcomeItem(i18n.t('assistant.welcomeMessage'))]);
+  const [chatHydrated, setChatHydrated] = useState(false);
 
   useEffect(() => {
     listEvidence()
       .then((res) => setVaultCount(res.items?.length ?? 0))
       .catch(() => undefined);
   }, []);
+
+  /** FE-5 — restore encrypted thread after sign-in (ciphertext only on device). */
+  useEffect(() => {
+    let cancelled = false;
+    setChatHydrated(false);
+    if (!user?.id) {
+      setHistory([]);
+      setItems([makeWelcomeItem(i18n.t('assistant.welcomeMessage'))]);
+      setChatHydrated(true);
+      return () => {
+        cancelled = true;
+      };
+    }
+    void (async () => {
+      const saved = await loadEncryptedChat(user.id);
+      if (cancelled) return;
+      if (saved && saved.items.length > 0) {
+        setHistory(saved.history);
+        setItems(saved.items);
+      } else {
+        setHistory([]);
+        setItems([makeWelcomeItem(i18n.t('assistant.welcomeMessage'))]);
+      }
+      setChatHydrated(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
+  /** Keep the default welcome bubble in the active UI language. */
+  useEffect(() => {
+    if (!chatHydrated) return;
+    setItems((prev) => {
+      if (prev.length === 1 && prev[0]?.id === 'welcome' && prev[0].kind === 'assistant') {
+        return [makeWelcomeItem(t('assistant.welcomeMessage'))];
+      }
+      return prev.map((it) =>
+        it.id === 'welcome' && it.kind === 'assistant'
+          ? { ...it, text: t('assistant.welcomeMessage') }
+          : it,
+      );
+    });
+  }, [lang, t, chatHydrated]);
+
+  /** Persist encrypted chat whenever the thread changes (signed-in only). */
+  useEffect(() => {
+    if (!user?.id || !chatHydrated) return;
+    const textItems = toStoredThreadItems(items);
+    const timer = window.setTimeout(() => {
+      void saveEncryptedChat(user.id, {
+        history,
+        items: textItems,
+      });
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [user?.id, chatHydrated, history, items]);
 
   async function refreshGmailStatus() {
     try {
@@ -313,7 +360,7 @@ export function AssistantPage() {
       return alerts;
     } catch (err) {
       setGmailAlerts([]);
-      const msg = err instanceof Error ? err.message : 'Could not load alerts';
+      const msg = err instanceof Error ? err.message : t('assistant.alertsLoadFailed');
       setGmailError(msg);
       if (injectBrief) {
         setItems((prev) => [
@@ -321,7 +368,7 @@ export function AssistantPage() {
           {
             id: `gmail-err-${Date.now()}`,
             kind: 'assistant',
-            text: `I couldn't refresh your email security update right now. ${msg}`,
+            text: t('assistant.emailRefreshFailed', { message: msg }),
             time: nowLabel(),
           },
         ]);
@@ -336,17 +383,17 @@ export function AssistantPage() {
   async function onTodaysEmailUpdate() {
     if (!gmailConsent) {
       setGmailError(
-        'Please consent to read-only email access first, then connect.',
+        t('assistant.consentEmailFirst'),
       );
       return;
     }
     if (!gmailStatus?.connected) {
       setGmailError(
-        'Connect your inbox first (demo or Gmail) to get today’s email update.',
+        t('assistant.connectInboxFirst'),
       );
       return;
     }
-    setStatus('Preparing today’s email update…');
+    setStatus(t('assistant.preparingEmailUpdate'));
     await loadGmailAlerts({ injectBrief: true, forceBrief: true });
     setStatus('');
   }
@@ -357,7 +404,7 @@ export function AssistantPage() {
       const flag = searchParams.get('gmail');
       if (flag === 'error') {
         setGmailError(
-          searchParams.get('reason') || 'Gmail connection failed',
+          searchParams.get('reason') || t('assistant.gmailConnectFailed'),
         );
         setSearchParams({}, { replace: true });
         return;
@@ -380,7 +427,7 @@ export function AssistantPage() {
 
   async function onConnectGmail() {
     if (!gmailConsent) {
-      setGmailError('Please consent to read-only email access first.');
+      setGmailError(t('assistant.consentBeforeConnect'));
       return;
     }
     rememberGmailConsent(true);
@@ -391,7 +438,7 @@ export function AssistantPage() {
       if (s?.configured) {
         if (!isAuthenticated) {
           setGmailError(
-            'Sign in to Daily Notes first, then connect your real Gmail.',
+            t('assistant.signInBeforeGmail'),
           );
           setGmailBusy(false);
           return;
@@ -407,10 +454,10 @@ export function AssistantPage() {
         forceBrief: true,
       });
       if (next?.mode === 'demo') {
-        setStatus('Demo inbox connected — daily update is in the chat.');
+        setStatus(t('assistant.demoInboxConnected'));
       }
     } catch (err) {
-      setGmailError(err instanceof Error ? err.message : 'Connect failed');
+      setGmailError(err instanceof Error ? err.message : t('assistant.connectFailed'));
     } finally {
       setGmailBusy(false);
     }
@@ -425,7 +472,7 @@ export function AssistantPage() {
       rememberGmailConsent(false);
       await refreshGmailStatus();
     } catch (err) {
-      setGmailError(err instanceof Error ? err.message : 'Disconnect failed');
+      setGmailError(err instanceof Error ? err.message : t('assistant.disconnectFailed'));
     } finally {
       setGmailBusy(false);
     }
@@ -442,7 +489,8 @@ export function AssistantPage() {
 
   const langBootRef = useRef(true);
   useEffect(() => {
-    localStorage.setItem(LANG_KEY, lang);
+    setStoredLang(lang);
+    void i18n.changeLanguage(lang);
     if (langBootRef.current) {
       langBootRef.current = false;
       return;
@@ -459,7 +507,9 @@ export function AssistantPage() {
       recognitionRef.current = null;
       setListening(false);
     }
-    setStatus(`Language: ${LANG_LABEL[lang] || lang}`);
+    setStatus(
+      i18n.t('assistant.languageSet', { label: LANG_LABELS[lang] || lang }),
+    );
     if (wasListening && liveTalkRef.current) {
       window.setTimeout(() => {
         ignoreSpeechRef.current = false;
@@ -467,6 +517,28 @@ export function AssistantPage() {
       }, 350);
     }
   }, [lang]);
+
+  /** Stay in sync when Settings (or another tab) changes language. */
+  useEffect(() => {
+    const onLang = (event: Event) => {
+      const next = (event as CustomEvent<string>).detail;
+      if (isLang(next) && next !== langRef.current) {
+        setLang(next);
+      }
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== LANG_STORAGE_KEY || !event.newValue) return;
+      if (isLang(event.newValue) && event.newValue !== langRef.current) {
+        setLang(event.newValue);
+      }
+    };
+    window.addEventListener(LANG_CHANGE_EVENT, onLang);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(LANG_CHANGE_EVENT, onLang);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
 
   function clearSpeechTimer() {
     if (speechTimerRef.current != null) {
@@ -481,7 +553,7 @@ export function AssistantPage() {
     speechBufferRef.current = '';
     if (!text || busyRef.current) return;
     setInput('');
-    setStatus(reason === 'silence' ? 'Got it…' : 'Sending…');
+    setStatus(reason === 'silence' ? t('assistant.gotIt') : t('assistant.sending'));
     void sendChat(text);
   }
 
@@ -491,12 +563,12 @@ export function AssistantPage() {
       // Don't capture TTS echo as her speech
       ignoreSpeechRef.current = true;
       recognitionRef.current?.stop();
-      setStatus('Speaking…');
+      setStatus(t('assistant.speaking'));
       const result = await speakText(text, langRef.current);
       setStatus(
         result.note ||
           (liveTalkRef.current
-            ? 'Live talk on — take your time, then pause when done'
+            ? t('assistant.liveTalkPauseHint')
             : ''),
       );
       if (resumeMic && liveTalkRef.current) {
@@ -512,7 +584,7 @@ export function AssistantPage() {
       const msg =
         err instanceof Error
           ? err.message
-          : 'Voice not available for this language';
+          : t('assistant.voiceUnavailable');
       setStatus(msg);
     }
   }
@@ -526,24 +598,30 @@ export function AssistantPage() {
   }
 
   function askIntakeQuestion(intake: PackIntake) {
-    const q = PACK_INTAKE_QUESTIONS[intake.step];
+    const q = PACK_INTAKE_KEYS[intake.step];
     if (!q) return;
+    const prompt = t(q.promptKey);
     setItems((prev) => [
       ...prev,
       {
         id: `a-${Date.now()}`,
         kind: 'assistant',
-        text: q.prompt,
+        text: prompt,
         time: nowLabel(),
       },
     ]);
-    void speak(q.prompt);
-    setStatus(`Evidence intake ${intake.step + 1}/${PACK_INTAKE_QUESTIONS.length}`);
+    void speak(prompt);
+    setStatus(
+      t('assistant.evidenceIntake', {
+        step: intake.step + 1,
+        total: PACK_INTAKE_KEYS.length,
+      }),
+    );
   }
 
   async function beginEvidenceIntake(preferredIds?: string[]) {
     setBusy(true);
-    setStatus('Checking vault…');
+    setStatus(t('assistant.checkingVault'));
     try {
       let ids = preferredIds?.length ? [...preferredIds] : [];
       if (!ids.length) {
@@ -555,8 +633,7 @@ export function AssistantPage() {
       }
 
       if (!ids.length) {
-        const text =
-          'You do not have screenshots in the vault yet. Attach images with the paperclip, save them, then say “prepare PDF”.';
+        const text = t('assistant.noVaultScreenshots');
         setItems((prev) => [
           ...prev,
           { id: `a-${Date.now()}`, kind: 'assistant', text, time: nowLabel() },
@@ -575,7 +652,7 @@ export function AssistantPage() {
       packIntakeRef.current = intake;
       askIntakeQuestion(intake);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Could not start evidence intake';
+      const msg = err instanceof Error ? err.message : t('assistant.intakeFailed');
       setStatus(msg);
       setItems((prev) => [
         ...prev,
@@ -607,16 +684,13 @@ export function AssistantPage() {
     setPackIntake(null);
     packIntakeRef.current = null;
     setBusy(true);
-    setStatus('Preparing evidence PDF…');
+    setStatus(t('assistant.preparingPdf'));
     try {
       let pass = getPass();
       if (!pass || pass.length < 6) {
-        const typed = window.prompt(
-          'Enter your vault password to unlock screenshots and build the PDF',
-        );
+        const typed = window.prompt(t('assistant.unlockVaultPrompt'));
         if (!typed || typed.length < 6) {
-          const text =
-            'PDF cancelled — vault password is required to unlock your screenshots. Your answers were not saved to a pack.';
+          const text = t('assistant.pdfCancelled');
           setItems((prev) => [
             ...prev,
             {
@@ -638,7 +712,7 @@ export function AssistantPage() {
         intake.answers,
         intake.evidenceIds.length,
       );
-      const ack = `Thank you. Building a court-oriented PDF from your ${intake.evidenceIds.length} vault item(s) with the details you shared…`;
+      const ack = t('assistant.buildingAck', { count: intake.evidenceIds.length });
       setItems((prev) => [
         ...prev,
         { id: `a-${Date.now()}`, kind: 'assistant', text: ack, time: nowLabel() },
@@ -651,9 +725,9 @@ export function AssistantPage() {
         err instanceof Error
           ? err.message.includes('OperationError') ||
             err.message.toLowerCase().includes('decrypt')
-            ? 'Wrong vault password for these files. Try again, or re-upload with a password you remember.'
+            ? t('assistant.wrongVaultPassword')
             : err.message
-          : 'Could not build PDF';
+          : t('assistant.pdfBuildFailed');
       setStatus(msg);
       setItems((prev) => [
         ...prev,
@@ -671,8 +745,7 @@ export function AssistantPage() {
     if (isCancelIntent(trimmed)) {
       setPackIntake(null);
       packIntakeRef.current = null;
-      const text =
-        'Okay — I stopped the evidence pack. Your screenshots stay in the vault. Say “prepare PDF” anytime to try again.';
+      const text = t('assistant.intakeCancelled');
       setItems((prev) => [
         ...prev,
         { id: `a-${Date.now()}`, kind: 'assistant', text, time: nowLabel() },
@@ -682,11 +755,11 @@ export function AssistantPage() {
       return;
     }
 
-    const q = PACK_INTAKE_QUESTIONS[intake.step];
+    const q = PACK_INTAKE_KEYS[intake.step];
     if (!q) return;
 
     const value = isSkipIntent(trimmed)
-      ? 'Not stated (user skipped)'
+      ? t('assistant.skippedAnswer')
       : trimmed;
 
     const next: PackIntake = {
@@ -694,11 +767,11 @@ export function AssistantPage() {
       step: intake.step + 1,
       answers: [
         ...intake.answers,
-        { key: q.key, label: q.label, value },
+        { key: q.key, label: t(q.labelKey), value },
       ],
     };
 
-    if (next.step >= PACK_INTAKE_QUESTIONS.length) {
+    if (next.step >= PACK_INTAKE_KEYS.length) {
       setPackIntake(next);
       packIntakeRef.current = next;
       await finishEvidenceIntake(next);
@@ -716,7 +789,7 @@ export function AssistantPage() {
 
     setInput('');
     setBusy(true);
-    setStatus('Thinking…');
+    setStatus(t('assistant.thinking'));
 
     const userItem: ThreadItem = {
       id: `u-${Date.now()}`,
@@ -766,7 +839,7 @@ export function AssistantPage() {
       });
       const reply =
         (typeof res.reply === 'string' ? res.reply.trim() : '') ||
-        'I could not generate a reply. Please try again in a moment.';
+        t('assistant.chatReplyFailed');
       setHistory((h) => [...h, { role: 'assistant', content: reply }]);
       setItems((prev) => [
         ...prev,
@@ -781,7 +854,7 @@ export function AssistantPage() {
       void speak(reply, { resumeMic: true });
       setStatus('');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Chat failed';
+      const msg = err instanceof Error ? err.message : t('assistant.chatFailed');
       setStatus(msg);
       setItems((prev) => [
         ...prev,
@@ -801,7 +874,7 @@ export function AssistantPage() {
     const savedIds: string[] = [];
     for (let i = 0; i < files.length; i++) {
       const file = files[i]!;
-      setStatus(`Saving ${i + 1}/${files.length} to vault…`);
+      setStatus(t('assistant.savingToVault', { current: i + 1, total: files.length }));
       const enc = await encryptFile(file, pass);
       const fd = new FormData();
       fd.append('sha256', enc.sha256);
@@ -827,7 +900,7 @@ export function AssistantPage() {
   }
 
   async function buildPack(ids: string[], pass: string, userNotes = '') {
-    setStatus('Decrypting screenshots…');
+    setStatus(t('assistant.decrypting'));
     const decrypted: Array<{
       id: string;
       fileName: string;
@@ -851,7 +924,7 @@ export function AssistantPage() {
       });
     }
 
-    setStatus('Writing counsel pack summary…');
+    setStatus(t('assistant.writingSummary'));
     const fallbackNarrative = `The producing party preserved ${decrypted.length} digital item(s). Each item was hashed (SHA-256) on-device before encrypted upload. This pack is for counsel review; it is not a finding of liability.`;
     let summary = {
       document_title: 'Digital Evidence Pack — Integrity Schedule',
@@ -944,7 +1017,7 @@ export function AssistantPage() {
       /* local professional fallback */
     }
 
-    setStatus('Building PDF…');
+    setStatus(t('assistant.buildingPdf'));
     const custody = await listCustody();
     const pdfBytes = await buildEvidencePdf({
       summary,
@@ -973,16 +1046,14 @@ export function AssistantPage() {
         time: nowLabel(),
       },
     ]);
-    void speak(
-      'Your court-oriented evidence PDF is ready for counsel review.',
-    );
-    setStatus('PDF ready in chat');
+    void speak(t('assistant.pdfReadyChat'));
+    setStatus(t('assistant.pdfReadyStatus'));
   }
 
   async function uploadToVault(fileList: FileList | File[]) {
     const images = [...fileList].filter(isImageFile).slice(0, 30);
     if (!images.length) {
-      setStatus('Please choose image screenshots (PNG/JPG).');
+      setStatus(t('assistant.chooseImages'));
       return;
     }
 
@@ -1013,7 +1084,7 @@ export function AssistantPage() {
       const ids = await encryptAndStore(images, pass);
       const listed = await listEvidence();
       setVaultCount(listed.items?.length ?? 0);
-      setStatus(`Saved ${ids.length} to vault`);
+      setStatus(t('assistant.savedCount', { count: ids.length }));
       setHistory((h) => [
         ...h,
         {
@@ -1026,17 +1097,15 @@ export function AssistantPage() {
         {
           id: `choice-${Date.now()}`,
           kind: 'choice',
-          title: 'Saved to your evidence vault.',
-          body: 'I can prepare a court-presentable PDF. First I’ll ask a few short questions about the situation (you can skip any), then build the pack.',
+          title: t('assistant.savedToVaultTitle'),
+          body: t('assistant.choiceBody'),
           evidenceIds: ids,
           time: nowLabel(),
         },
       ]);
-      void speak(
-        'Saved to your evidence vault. Want me to prepare a court-presentable PDF? I’ll ask a few questions first.',
-      );
+      void speak(t('assistant.savedToVaultAskPdf'));
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Upload failed';
+      const msg = err instanceof Error ? err.message : t('assistant.uploadFailed');
       setStatus(msg);
       setItems((prev) => [
         ...prev,
@@ -1061,8 +1130,7 @@ export function AssistantPage() {
     );
 
     if (answer === 'no') {
-      const text =
-        'Okay — it’s safely in your vault. Say “prepare PDF” anytime if you change your mind.';
+      const text = t('assistant.keptInVault');
       setItems((prev) => [
         ...prev,
         { id: `a-${Date.now()}`, kind: 'assistant', text, time: nowLabel() },
@@ -1086,7 +1154,7 @@ export function AssistantPage() {
       (window as unknown as { webkitSpeechRecognition?: typeof SpeechRecognition })
         .webkitSpeechRecognition;
     if (!SR) {
-      setStatus('Live talk needs Chrome or Edge for the microphone.');
+      setStatus(t('assistant.liveTalkBrowser'));
       return;
     }
     if (recognitionRef.current) {
@@ -1121,7 +1189,7 @@ export function AssistantPage() {
     rec.lang = STT_LANG[code] || LANG_BCP47[code] || 'en-US';
     rec.onstart = () => {
       setListening(true);
-      setStatus('Listening… pause when you finish (or tap mic)');
+      setStatus(t('assistant.listeningHint'));
     };
     rec.onend = () => {
       setListening(false);
@@ -1135,7 +1203,9 @@ export function AssistantPage() {
         );
       } else if (liveTalkRef.current && !busyRef.current && !ignoreSpeechRef.current) {
         setStatus((s) =>
-          s.startsWith('Listening') ? 'Live talk on — tap mic to speak' : s,
+          s.startsWith('Listening') || s.startsWith(t('assistant.listeningHint').slice(0, 9))
+            ? t('assistant.liveTalkTapMic')
+            : s,
         );
       }
     };
@@ -1143,17 +1213,19 @@ export function AssistantPage() {
       setListening(false);
       if (ev.error === 'aborted' || ev.error === 'no-speech') {
         if (fromLiveLoop) {
-          setStatus('Live talk on — tap mic when you want to speak');
+          setStatus(t('assistant.liveTalkTapWhenReady'));
         }
         return;
       }
       if (ev.error === 'language-not-supported') {
         setStatus(
-          `Mic doesn’t support ${LANG_LABEL[code] || code} speech input well — try EN or AM, or type instead.`,
+          t('assistant.micLangUnsupported', {
+            label: LANG_LABELS[code as Lang] || code,
+          }),
         );
         return;
       }
-      setStatus(`Voice error: ${ev.error}`);
+      setStatus(t('assistant.voiceError', { error: ev.error }));
     };
     rec.onresult = (ev: SpeechRecognitionEvent) => {
       if (ignoreSpeechRef.current || busyRef.current) return;
@@ -1183,7 +1255,7 @@ export function AssistantPage() {
     try {
       rec.start();
     } catch {
-      setStatus('Could not start microphone. Try again.');
+      setStatus(t('assistant.micStartFailed'));
     }
   }
 
@@ -1206,15 +1278,9 @@ export function AssistantPage() {
     }
     void (async () => {
       ignoreSpeechRef.current = true;
-      const intro: Record<string, string> = {
-        en: 'Live talk is on. Take your time speaking, then pause when you are done.',
-        am: 'ቀጥታ ንግግር በርቷል። በእርጋታ ተናገሪ፣ ስትጨርሲ ቆይ።',
-        om: 'Live talk is on. Take your time speaking, then pause when you are done.',
-        ti: 'ቀጥታ ዝርርብ ተኸፊቱ። ብቐስ ተዛረቢ፣ ምስ ወደእኪ ኣቁሚ።',
-      };
       const code = langRef.current;
-      await speakText(intro[code] || intro.en!, code).catch(() => undefined);
-      setStatus('Live talk on — speak, then pause when finished');
+      await speakText(t('assistant.liveTalkIntro'), code).catch(() => undefined);
+      setStatus(t('assistant.liveTalkSpeakPause'));
       window.setTimeout(() => {
         ignoreSpeechRef.current = false;
         startListening({ fromLiveLoop: true });
@@ -1230,31 +1296,36 @@ export function AssistantPage() {
             ✦
           </div>
           <div>
-            <h1 id="welcome-heading">Hi sister — you&apos;ve got this.</h1>
-            <p className="assistant__tagline">
-              Your daily assistant. Here when you need me.
-            </p>
+            <h1 id="welcome-heading">{t('assistant.welcomeHeading')}</h1>
+            <p className="assistant__tagline">{t('assistant.tagline')}</p>
           </div>
         </div>
         <div className="assistant__welcome-meta">
           <div className="assistant__chip-quiet">
             <span aria-hidden>✓</span>
-            Nothing shared without approval
+            {t('assistant.nothingShared')}
           </div>
           <button
             type="button"
             className={`btn ${liveTalk ? 'btn--primary' : 'btn--ghost'}`}
             onClick={toggleLiveTalk}
             aria-pressed={liveTalk}
-            title="Hear replies out loud and talk with the mic"
+            title={t('assistant.liveTalkTitle')}
           >
-            {liveTalk ? '● Live talk on' : 'Live talk'}
+            {liveTalk ? t('assistant.liveTalkOn') : t('assistant.liveTalk')}
           </button>
         </div>
       </section>
 
+      {!user ? (
+        <p className="assistant__guest-hint" role="status">
+          {t('assistant.guestChatHint')}{' '}
+          <Link to={WebRoutes.login}>{t('common.signIn')}</Link>
+        </p>
+      ) : null}
+
       <div className="assistant__layout">
-        <section aria-label="Conversation" className="assistant__chat-col">
+        <section aria-label={t('assistant.conversationAria')} className="assistant__chat-col">
           <div className="assistant__chat-card">
             <div
               id="chat-thread"
@@ -1294,7 +1365,9 @@ export function AssistantPage() {
                           ))}
                         </div>
                         <p>
-                          {item.count} screenshot{item.count > 1 ? 's' : ''} → vault
+                          {t('assistant.screenshotsToVault', {
+                            count: item.count,
+                          })}
                         </p>
                       </div>
                       <span className="msg__time">{item.time}</span>
@@ -1320,7 +1393,7 @@ export function AssistantPage() {
                                 void onChoice(item.id, item.evidenceIds, 'yes')
                               }
                             >
-                              Yes, prepare PDF
+                              {t('assistant.yesPreparePdf')}
                             </button>
                             <button
                               type="button"
@@ -1330,7 +1403,7 @@ export function AssistantPage() {
                                 void onChoice(item.id, item.evidenceIds, 'no')
                               }
                             >
-                              Not now
+                              {t('assistant.notNow')}
                             </button>
                           </div>
                         </div>
@@ -1347,7 +1420,7 @@ export function AssistantPage() {
                       </div>
                       <div className="pdf-card">
                         <p className="pdf-card__title">
-                          Your court evidence PDF is ready
+                          {t('assistant.pdfReadyTitle')}
                         </p>
                         <p className="pdf-card__body">{item.summary}</p>
                         <iframe title="Evidence PDF preview" src={item.url} />
@@ -1358,14 +1431,14 @@ export function AssistantPage() {
                             target="_blank"
                             rel="noopener noreferrer"
                           >
-                            Open in chat
+                            {t('assistant.openInChat')}
                           </a>
                           <a
                             className="btn btn--ghost"
                             href={item.url}
                             download={item.fileName}
                           >
-                            Download
+                            {t('common.download')}
                           </a>
                         </div>
                         <span className="msg__time">{item.time}</span>
@@ -1385,8 +1458,8 @@ export function AssistantPage() {
                         {item.citations?.length ? (
                           <details className="cite">
                             <summary>
-                              <span>Legal references</span>
-                              <span className="badge">Verified demo</span>
+                              <span>{t('assistant.legalRefs')}</span>
+                              <span className="badge">{t('assistant.verifiedDemo')}</span>
                             </summary>
                             <div className="cite__body">
                               {item.citations.map((c, i) => (
@@ -1403,16 +1476,13 @@ export function AssistantPage() {
                                         target="_blank"
                                         rel="noopener noreferrer"
                                       >
-                                        source
+                                        {t('assistant.source')}
                                       </a>
                                     </>
                                   ) : null}
                                 </p>
                               ))}
-                              <p>
-                                This is legal information, not legal advice. EWLA /
-                                7711.
-                              </p>
+                              <p>{t('assistant.legalDisclaimerShort')}</p>
                             </div>
                           </details>
                         ) : null}
@@ -1428,7 +1498,7 @@ export function AssistantPage() {
                   <div className="msg__avatar" aria-hidden>
                     ✦
                   </div>
-                  <div className="msg__time">Daily Notes AI is working…</div>
+                  <div className="msg__time">{t('assistant.working')}</div>
                 </div>
               ) : null}
             </div>
@@ -1440,20 +1510,20 @@ export function AssistantPage() {
                 disabled={busy || gmailBusy}
                 title={
                   gmailConnected
-                    ? 'Scan connected inbox and post today’s security update'
-                    : 'Connect email first (consent + connect in the side panel)'
+                    ? t('assistant.emailUpdateConnected')
+                    : t('assistant.emailUpdateNeedConnect')
                 }
               >
-                {EMAIL_UPDATE_SUGGESTION}
+                {t('assistant.suggestionEmail')}
               </button>
-              {SUGGESTIONS.map((s) => (
+              {SUGGESTION_KEYS.map((key) => (
                 <button
-                  key={s}
+                  key={key}
                   type="button"
-                  onClick={() => void sendChat(s)}
+                  onClick={() => void sendChat(t(key))}
                   disabled={busy}
                 >
-                  {s}
+                  {t(key)}
                 </button>
               ))}
             </div>
@@ -1463,8 +1533,8 @@ export function AssistantPage() {
                 <button
                   type="button"
                   className="icon-btn"
-                  aria-label="Upload screenshots to vault"
-                  title="Upload screenshots to vault"
+                  aria-label={t('assistant.uploadAria')}
+                  title={t('assistant.uploadTitle')}
                   onClick={() => fileRef.current?.click()}
                   disabled={busy}
                 >
@@ -1483,27 +1553,29 @@ export function AssistantPage() {
                 />
                 <select
                   className="assistant__lang"
-                  aria-label="Language"
+                  aria-label={t('assistant.languageAria')}
                   value={lang}
                   onChange={(e) => {
                     const next = e.target.value;
+                    if (!isLang(next)) return;
                     stopSpeaking();
                     clearSpeechTimer();
                     speechBufferRef.current = '';
                     setLang(next);
                   }}
                 >
-                  <option value="en">EN</option>
-                  <option value="am">AM</option>
-                  <option value="om">OM</option>
-                  <option value="ti">TI</option>
+                  {SUPPORTED_LANGS.map((code) => (
+                    <option key={code} value={code}>
+                      {code.toUpperCase()}
+                    </option>
+                  ))}
                 </select>
                 <input
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="Ask anything... you're in control"
-                  aria-label="Ask anything about your digital safety"
+                  placeholder={t('assistant.placeholder')}
+                  aria-label={t('assistant.inputAria')}
                   disabled={busy}
                 />
                 <button
@@ -1511,15 +1583,15 @@ export function AssistantPage() {
                   className={`icon-btn${listening ? ' is-on' : ''}`}
                   aria-label={
                     listening
-                      ? 'Stop listening'
+                      ? t('assistant.stopListening')
                       : liveTalk
-                        ? 'Your turn — speak'
-                        : 'Start talking'
+                        ? t('assistant.yourTurn')
+                        : t('assistant.startTalking')
                   }
                   title={
                     liveTalk
-                      ? 'Live talk: tap to speak'
-                      : 'Turn on Live talk for spoken replies'
+                      ? t('assistant.liveTalkMicTitle')
+                      : t('assistant.enableLiveTalkTitle')
                   }
                   onClick={() => {
                     if (!liveTalk) {
@@ -1543,7 +1615,7 @@ export function AssistantPage() {
                 <button
                   type="submit"
                   className="icon-btn icon-btn--send"
-                  aria-label="Send message"
+                  aria-label={t('assistant.sendAria')}
                   disabled={busy || !input.trim()}
                 >
                   ↑
@@ -1557,8 +1629,7 @@ export function AssistantPage() {
 
           <p className="assistant__footnote">
             <span aria-hidden>🔒</span>
-            Nothing is sent or shared without your explicit approval. Screenshots
-            go straight into your encrypted vault.
+            {t('assistant.footnote')}
           </p>
         </section>
 
@@ -1576,22 +1647,20 @@ export function AssistantPage() {
               </svg>
             </div>
             <div className="assistant__aside-badges">
-              <span className="badge badge--privacy">Read-only</span>
+              <span className="badge badge--privacy">
+                {t('assistant.gmailReadOnly')}
+              </span>
               <span className="badge badge--muted">
                 {gmailConnected
                   ? gmailStatus?.mode === 'demo'
-                    ? 'Demo connected'
-                    : 'Connected'
-                  : 'Disconnected'}
+                    ? t('assistant.gmailDemoConnected')
+                    : t('assistant.gmailConnected')
+                  : t('assistant.gmailDisconnected')}
               </span>
             </div>
           </div>
-          <h2 id="gmail-heading">Email Security Check</h2>
-          <p>
-            Daily update for suspicious sign-ins and account changes. We only
-            read security headers and snippets (never full bodies), and only
-            after you consent. Max 50 messages.
-          </p>
+          <h2 id="gmail-heading">{t('assistant.gmailHeading')}</h2>
+          <p>{t('assistant.gmailBody')}</p>
 
           {!gmailConnected ? (
             <>
@@ -1602,11 +1671,9 @@ export function AssistantPage() {
                   onChange={(e) => rememberGmailConsent(e.target.checked)}
                 />
                 <span>
-                  I consent to read-only access for a daily email security update
                   {gmailStatus?.configured
-                    ? ' via Google'
-                    : ' (demo mode — no Google account required)'}
-                  .
+                    ? t('assistant.gmailConsentLive')
+                    : t('assistant.gmailConsentDemo')}
                 </span>
               </label>
               <button
@@ -1621,26 +1688,22 @@ export function AssistantPage() {
                 }
               >
                 {gmailBusy
-                  ? 'Connecting…'
+                  ? t('assistant.connecting')
                   : gmailStatus?.configured
                     ? isAuthenticated
-                      ? 'Connect real Gmail'
-                      : 'Sign in to connect Gmail'
-                    : 'Connect demo inbox'}
+                      ? t('assistant.connectReal')
+                      : t('assistant.signInToConnect')
+                    : t('assistant.connectDemo')}
               </button>
               {gmailStatus?.configured && !isAuthenticated ? (
                 <p className="gmail-muted">
-                  <Link to={WebRoutes.login}>Sign in</Link> to connect your real
-                  Gmail (read-only security headers). Demo inbox works without
-                  Google credentials.
+                  <Link to={WebRoutes.login}>{t('common.signIn')}</Link>{' '}
+                  {t('assistant.gmailSignInHint')}
                 </p>
               ) : (
                 <p className="gmail-muted">
-                  After you connect, your daily update appears in the chat. You
-                  can also tap “Today&apos;s email update” above.
-                  {!gmailStatus?.configured
-                    ? ' Add Google OAuth env on the API for live Gmail.'
-                    : null}
+                  {t('assistant.afterConnectHint')}
+                  {!gmailStatus?.configured ? t('assistant.oauthHint') : null}
                 </p>
               )}
             </>
@@ -1656,7 +1719,9 @@ export function AssistantPage() {
                 onClick={() => void onTodaysEmailUpdate()}
                 disabled={gmailBusy}
               >
-                {gmailBusy ? 'Scanning…' : "Today's email update"}
+                {gmailBusy
+                  ? t('assistant.scanning')
+                  : t('assistant.suggestionEmail')}
               </button>
               <button
                 type="button"
@@ -1667,7 +1732,7 @@ export function AssistantPage() {
                 }
                 disabled={gmailBusy}
               >
-                Refresh list
+                {t('assistant.refreshList')}
               </button>
               <button
                 type="button"
@@ -1676,7 +1741,7 @@ export function AssistantPage() {
                 onClick={() => void onDisconnectGmail()}
                 disabled={gmailBusy}
               >
-                Disconnect
+                {t('assistant.disconnect')}
               </button>
             </div>
           )}
@@ -1691,29 +1756,32 @@ export function AssistantPage() {
             {!gmailConnected ? (
               <>
                 <div className="assistant__aside-top">
-                  <span className="badge badge--muted">Preview</span>
-                  <span className="badge">Connect for daily update</span>
+                  <span className="badge badge--muted">
+                    {t('assistant.preview')}
+                  </span>
+                  <span className="badge">{t('assistant.connectForUpdate')}</span>
                 </div>
                 <div className="alert-sample__row">
                   <div>
-                    <strong>Security alerts appear here</strong>
-                    <span>Headers + snippets only · consent required</span>
+                    <strong>{t('assistant.alertsAppearTitle')}</strong>
+                    <span>{t('assistant.alertsAppearSub')}</span>
                   </div>
                 </div>
               </>
             ) : gmailBusy && !gmailAlerts.length ? (
-              <p className="gmail-muted">Loading today’s update…</p>
+              <p className="gmail-muted">{t('assistant.loadingUpdate')}</p>
             ) : gmailAlerts.length ? (
               <>
                 <div className="assistant__aside-top">
                   <span className="badge badge--muted">
-                    {gmailAlerts.length} alert
-                    {gmailAlerts.length === 1 ? '' : 's'}
+                    {t('assistant.alertCount', { count: gmailAlerts.length })}
                   </span>
                   {gmailStatus?.mode === 'demo' ? (
-                    <span className="badge">Demo data</span>
+                    <span className="badge">{t('assistant.demoData')}</span>
                   ) : (
-                    <span className="badge badge--privacy">Live</span>
+                    <span className="badge badge--privacy">
+                      {t('assistant.live')}
+                    </span>
                   )}
                 </div>
                 {gmailAlerts.map((a, i) => (
@@ -1733,31 +1801,25 @@ export function AssistantPage() {
                       <span className="alert-action">{a.action}</span>
                     </div>
                     <Link to={WebRoutes.settings} className="btn btn--soft">
-                      Review
+                      {t('common.review')}
                     </Link>
                   </div>
                 ))}
               </>
             ) : (
-              <p className="gmail-muted">
-                No security alerts in this scan. Tap “Today&apos;s email update”
-                anytime to refresh.
-              </p>
+              <p className="gmail-muted">{t('assistant.noAlerts')}</p>
             )}
           </div>
         </aside>
       </div>
 
       <dialog ref={passDialogRef} className="dialog">
-        <h2>Set a vault password</h2>
-        <p>
-          Screenshots are encrypted on your device before they enter the vault.
-          This password stays on this device.
-        </p>
+        <h2>{t('assistant.vaultDialogTitle')}</h2>
+        <p>{t('assistant.vaultDialogBody')}</p>
         <input
           type="password"
           minLength={6}
-          placeholder="At least 6 characters"
+          placeholder={t('assistant.vaultPasswordPlaceholder')}
           value={passDraft}
           onChange={(e) => setPassDraft(e.target.value)}
         />
@@ -1768,10 +1830,10 @@ export function AssistantPage() {
             onClick={() => {
               pendingFilesRef.current = null;
               passDialogRef.current?.close();
-              setStatus('Upload cancelled');
+              setStatus(t('assistant.uploadCancelled'));
             }}
           >
-            Cancel
+            {t('assistant.cancel')}
           </button>
           <button
             type="button"
@@ -1785,7 +1847,7 @@ export function AssistantPage() {
               if (files?.length) void uploadToVault(files);
             }}
           >
-            Save &amp; upload
+            {t('assistant.saveAndUpload')}
           </button>
         </div>
       </dialog>

@@ -2,7 +2,14 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "installCommand": "npm install",
-  "buildCommand": "npm run build --workspace=@biruh-enat/web",
+  "buildCommand": "npm run build --workspace=@biruh-enat/api && npm run build:vite --workspace=@biruh-enat/web",
   "outputDirectory": "apps/web/dist",
+  "functions": {
+    "api/[...path].ts": {
+      "maxDuration": 60,
+      "memory": 1024,
+      "includeFiles": "{apps/api/dist/**,apps/api/public/**,packages/shared/dist/**,packages/shared/src/**}"
+    }
+  },
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
 }

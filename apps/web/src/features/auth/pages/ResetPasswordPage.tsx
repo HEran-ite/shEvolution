@@ -1,11 +1,12 @@
-
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { AuthLayout } from "../components/AuthLayout";
 import { useAuth } from "../hooks/useAuth";
 import styles from "./ResetPasswordPage.module.css";
 
 export function ResetPasswordPage() {
+  const { t } = useTranslation();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -22,29 +23,24 @@ export function ResetPasswordPage() {
     setMessage("");
 
     if (password.length < 8) {
-      setError("Your password must be at least 8 characters long.");
+      setError(t("auth.passwordTooShort"));
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("Your passwords do not match.");
+      setError(t("auth.passwordMismatch"));
       return;
     }
 
     try {
       await updatePassword(password);
-
-      setMessage("Your password has been updated successfully.");
+      setMessage(t("auth.passwordUpdated"));
 
       setTimeout(() => {
         navigate("/login");
       }, 2000);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to update your password. Please try again."
-      );
+      setError(err instanceof Error ? err.message : t("auth.updateFailed"));
     }
   };
 
@@ -52,12 +48,9 @@ export function ResetPasswordPage() {
     <AuthLayout>
       <div className={styles.resetPassword}>
         <div className={styles.heading}>
-          <span className={styles.welcome}>NEW PASSWORD</span>
-          <h2>Reset your password</h2>
-          <p>
-            Create a new password for your shEvolution account. Choose a
-            password that is difficult for others to guess.
-          </p>
+          <span className={styles.welcome}>{t("auth.newPasswordEyebrow")}</span>
+          <h2>{t("auth.resetTitle")}</h2>
+          <p>{t("auth.resetBody")}</p>
         </div>
 
         <form className={styles.form} onSubmit={handleSubmit}>
@@ -74,13 +67,13 @@ export function ResetPasswordPage() {
           )}
 
           <div className={styles.field}>
-            <label htmlFor="password">New password</label>
+            <label htmlFor="password">{t("account.newPassword")}</label>
 
             <div className={styles.passwordInput}>
               <input
                 id="password"
                 type={showPassword ? "text" : "password"}
-                placeholder="Enter your new password"
+                placeholder={t("auth.newPasswordPlaceholder")}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete="new-password"
@@ -91,24 +84,26 @@ export function ResetPasswordPage() {
                 type="button"
                 className={styles.showPassword}
                 onClick={() => setShowPassword((current) => !current)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-label={
+                  showPassword ? t("auth.hidePassword") : t("auth.showPassword")
+                }
               >
-                {showPassword ? "Hide" : "Show"}
+                {showPassword ? t("common.hide") : t("common.show")}
               </button>
             </div>
 
-            <span className={styles.helperText}>
-              Use at least 8 characters.
-            </span>
+            <span className={styles.helperText}>{t("auth.passwordHint")}</span>
           </div>
 
           <div className={styles.field}>
-            <label htmlFor="confirmPassword">Confirm new password</label>
+            <label htmlFor="confirmPassword">
+              {t("auth.confirmNewPassword")}
+            </label>
 
             <input
               id="confirmPassword"
               type={showPassword ? "text" : "password"}
-              placeholder="Enter your new password again"
+              placeholder={t("auth.confirmNewPasswordPlaceholder")}
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
               autoComplete="new-password"
@@ -121,17 +116,17 @@ export function ResetPasswordPage() {
             className={styles.submitButton}
             disabled={isLoading}
           >
-            {isLoading ? "Updating password..." : "Update password"}
+            {isLoading
+              ? t("auth.updatingPassword")
+              : t("auth.updatePassword")}
           </button>
         </form>
 
         <div className={styles.loginPrompt}>
-          <Link to="/login">Back to sign in</Link>
+          <Link to="/login">{t("auth.backToSignIn")}</Link>
         </div>
 
-        <p className={styles.securityNote}>
-          Keep your new password private. Never share it with anyone.
-        </p>
+        <p className={styles.securityNote}>{t("auth.resetSecurityNote")}</p>
       </div>
     </AuthLayout>
   );

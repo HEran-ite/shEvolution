@@ -1,15 +1,25 @@
 import type { GmailAlert } from '@biruh-enat/shared';
+import i18n from '../../i18n';
 
-const ALERT_TYPE_LABEL: Record<GmailAlert['type'], string> = {
-  new_signin: 'Unrecognized sign-in',
-  password_change: 'Password change',
-  recovery_change: 'Recovery info changed',
-  breach_notice: 'Breach notice',
-  '2fa_change': '2-Step Verification',
-  other: 'Security notice',
+const ALERT_TYPE_KEYS: Record<GmailAlert['type'], string> = {
+  new_signin: 'assistant.alertType_new_signin',
+  password_change: 'assistant.alertType_password_change',
+  recovery_change: 'assistant.alertType_recovery_change',
+  breach_notice: 'assistant.alertType_breach_notice',
+  '2fa_change': 'assistant.alertType_2fa_change',
+  other: 'assistant.alertType_other',
 };
 
-export { ALERT_TYPE_LABEL };
+/** Localized labels for Gmail alert types (current i18n language). */
+export const ALERT_TYPE_LABEL: Record<GmailAlert['type'], string> = new Proxy(
+  {} as Record<GmailAlert['type'], string>,
+  {
+    get(_target, prop: string) {
+      const key = ALERT_TYPE_KEYS[prop as GmailAlert['type']];
+      return key ? i18n.t(key) : prop;
+    },
+  },
+);
 
 export type DailyBriefMeta = {
   source?: string;
@@ -47,26 +57,20 @@ export function markBriefShown(fingerprint: string): void {
 
 /**
  * Short daily email security update for the chat thread (≤~120 words).
- * English base; keep grade-6 tone per F1.
+ * Uses current UI language.
  */
 export function buildDailyEmailBrief(
   alerts: GmailAlert[],
   meta: DailyBriefMeta = {},
 ): string {
-  const demoNote = meta.demo
-    ? ' (demo inbox — synthetic alerts for this walkthrough)'
-    : '';
+  const demoNote = meta.demo ? i18n.t('assistant.briefDemoNote') : '';
   const scanned =
     typeof meta.messageCount === 'number' && meta.messageCount > 0
-      ? ` I scanned ${meta.messageCount} recent security-related message header${meta.messageCount === 1 ? '' : 's'}.`
+      ? i18n.t('assistant.briefScanned', { count: meta.messageCount })
       : '';
 
   if (!alerts.length) {
-    return (
-      `Here's your daily email security update${demoNote}.${scanned} ` +
-      `No suspicious sign-in, password, or recovery alerts showed up in this scan. ` +
-      `You're in control — nothing is shared without your approval. You've got this.`
-    );
+    return i18n.t('assistant.briefEmpty', { demo: demoNote, scanned });
   }
 
   const top = alerts.slice(0, 3);
@@ -74,18 +78,17 @@ export function buildDailyEmailBrief(
     const label = ALERT_TYPE_LABEL[a.type] || a.type;
     const when = a.date ? ` (${a.date})` : '';
     const action = a.action ? ` → ${a.action}` : '';
-    return `${i + 1}. ${label} from ${a.sender}${when}${action}`;
+    return `${i + 1}. ${label} · ${a.sender}${when}${action}`;
   });
 
   const more =
-    alerts.length > top.length
-      ? ` Plus ${alerts.length - top.length} more in the panel.`
+    alerts.length > 3
+      ? `\n${i18n.t('assistant.briefMore', { count: alerts.length - 3 })}`
       : '';
 
   return (
-    `Here's your daily email security update${demoNote}.${scanned} ` +
-    `I found ${alerts.length} alert${alerts.length === 1 ? '' : 's'}:\n\n` +
+    `${i18n.t('assistant.briefHeader', { demo: demoNote, scanned })}\n` +
     `${lines.join('\n')}${more}\n\n` +
-    `Review each one when you're ready. Nothing leaves this app without your approval.`
+    i18n.t('assistant.briefFooter')
   );
 }

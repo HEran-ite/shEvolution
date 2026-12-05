@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/hooks/useAuth";
 import {
   getMyProfile,
@@ -8,10 +9,12 @@ import {
   updateMyExportConsent,
 } from "./services/profile.service";
 import { AccountSettingsSection } from "./AccountSettingsSection";
+import { LanguageSettingsSection } from "./LanguageSettingsSection";
 import { SafeWordSettingsSection } from "./SafeWordSettingsSection";
 import styles from "./Settings.module.css";
 
 export function SettingsPage() {
+  const { t } = useTranslation();
   const { user } = useAuth();
 
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
@@ -31,13 +34,12 @@ export function SettingsPage() {
 
   const retentionOptions = [24, 48, 72, 168];
 
-  // Load the signed-in user's saved profile.
   useEffect(() => {
     let active = true;
 
     async function loadProfile() {
       if (!user) {
-        setProfileError("Please sign in to access your privacy settings.");
+        setProfileError("");
         setIsLoadingProfile(false);
         return;
       }
@@ -60,7 +62,7 @@ export function SettingsPage() {
         console.error("Failed to load privacy settings:", error);
 
         if (active) {
-          setProfileError("Could not load your saved privacy settings.");
+          setProfileError(t("settings.loadError"));
         }
       } finally {
         if (active) {
@@ -74,9 +76,8 @@ export function SettingsPage() {
     return () => {
       active = false;
     };
-  }, [user?.id]);
+  }, [user?.id, t]);
 
-  // Save a new retention period to Supabase.
   async function handleRetentionChange(hours: number) {
     try {
       setIsSavingRetention(true);
@@ -86,19 +87,15 @@ export function SettingsPage() {
       await updateMyRetentionHours(hours);
 
       setRetention(hours);
-      setSaveMessage("Retention period saved successfully.");
+      setSaveMessage(t("settings.retentionSaved"));
     } catch (error) {
       console.error("Failed to save retention period:", error);
-
-      setProfileError(
-        "Could not save your retention period. Please try again.",
-      );
+      setProfileError(t("settings.retentionError"));
     } finally {
       setIsSavingRetention(false);
     }
   }
 
-  // Save the auto-delete switch to Supabase.
   async function handleAutoDeleteChange() {
     const newValue = !autoDelete;
 
@@ -110,19 +107,15 @@ export function SettingsPage() {
       await updateMyAutoDeleteEnabled(newValue);
 
       setAutoDelete(newValue);
-      setSaveMessage("Automatic deletion preference saved successfully.");
+      setSaveMessage(t("settings.autoDeleteSaved"));
     } catch (error) {
       console.error("Failed to save auto-delete preference:", error);
-
-      setProfileError(
-        "Could not save your automatic deletion preference. Please try again.",
-      );
+      setProfileError(t("settings.autoDeleteError"));
     } finally {
       setIsSavingAutoDelete(false);
     }
   }
 
-  // Save the export consent switch to Supabase.
   async function handleConsentChange() {
     const newValue = !requireConsent;
 
@@ -134,13 +127,10 @@ export function SettingsPage() {
       await updateMyExportConsent(newValue);
 
       setRequireConsent(newValue);
-      setConsentMessage("Export consent preference saved successfully.");
+      setConsentMessage(t("settings.exportConsentSaved"));
     } catch (error) {
       console.error("Failed to save export consent preference:", error);
-
-      setConsentError(
-        "Could not save your export consent preference. Please try again.",
-      );
+      setConsentError(t("settings.exportConsentError"));
     } finally {
       setIsSavingConsent(false);
     }
@@ -149,225 +139,233 @@ export function SettingsPage() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <div className={styles.eyebrow}>YOUR ACCOUNT</div>
-        <h1>Data &amp; Privacy</h1>
-        <p>
-          You are in control of your information. Manage how your data is
-          stored, exported, and deleted.
-        </p>
+        <div className={styles.eyebrow}>{t("settings.eyebrow")}</div>
+        <h1>{t("settings.title")}</h1>
+        <p>{t("settings.intro")}</p>
         {!user ? (
           <p role="status">
-            <Link to="/login">Sign in</Link> to load and save privacy settings.
+            <Link to="/login">{t("common.signIn")}</Link>{" "}
+            {t("settings.signInHintDetail")}
           </p>
         ) : null}
       </header>
 
-      {/* Account information and security */}
-      <AccountSettingsSection />
+      {/* Guests can change language on-device without signing in. */}
+      <LanguageSettingsSection />
 
-      {/* Safe Word gate between Daily Notes and main app */}
-      <SafeWordSettingsSection />
-
-      <section className={styles.privacyBanner}>
-        <div className={styles.bannerIcon}>♧</div>
-        <div>
-          <h2>Your privacy matters</h2>
-          <p>
-            Your personal information deserves care. Review these settings
-            whenever you need to.
-          </p>
-        </div>
-      </section>
-
-      {/* Storage and privacy settings */}
-      <section className={styles.section}>
-        <div className={styles.sectionHeading}>
-          <span className={styles.sectionIcon}>◈</span>
+      {!user ? (
+        <section className={styles.privacyBanner}>
+          <div className={styles.bannerIcon}>♧</div>
           <div>
-            <h2>Storage &amp; privacy</h2>
-            <p>Choose how your information is handled.</p>
+            <h2>{t("settings.privacyBannerTitle")}</h2>
+            <p>{t("settings.guestPrivacyHint")}</p>
+            <p>
+              <Link to="/login" className={styles.actionLink}>
+                <span>{t("common.signIn")}</span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            </p>
           </div>
-        </div>
+        </section>
+      ) : (
+        <>
+          <AccountSettingsSection />
+          <SafeWordSettingsSection />
 
-        <div className={styles.settingsCard}>
-          <div className={styles.settingRow}>
-            <div className={styles.settingIcon}>▣</div>
-            <div className={styles.settingContent}>
-              <h3>Local-only storage</h3>
-              <p>
-                Keep sensitive information on your device whenever supported.
-              </p>
-              <span className={styles.statusLabel}>Not configured yet</span>
+          <section className={styles.privacyBanner}>
+            <div className={styles.bannerIcon}>♧</div>
+            <div>
+              <h2>{t("settings.privacyBannerTitle")}</h2>
+              <p>{t("settings.privacyBannerBody")}</p>
             </div>
-          </div>
+          </section>
 
-          <div className={styles.cardDivider} />
-
-          <div className={styles.settingRow}>
-            <div className={styles.settingIcon}>✓</div>
-            <div className={styles.settingContent}>
-              <h3>Consent before data export</h3>
-              <p>Require your confirmation before preparing an export.</p>
-            </div>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={requireConsent}
-              aria-label="Require consent before data export"
-              className={`${styles.switch} ${
-                requireConsent ? styles.switchOn : ""
-              }`}
-              onClick={() => void handleConsentChange()}
-              disabled={isLoadingProfile || isSavingConsent || !user}
-            >
-              <span />
-            </button>
-          </div>
-
-          {isSavingConsent && (
-            <p role="status">Saving export consent preference...</p>
-          )}
-
-          {consentError && <p role="alert">{consentError}</p>}
-
-          {consentMessage && <p role="status">{consentMessage}</p>}
-        </div>
-      </section>
-
-      {/* Automatic deletion settings */}
-      <section className={styles.section}>
-        <div className={styles.sectionHeading}>
-          <span className={styles.sectionIcon}>◷</span>
-          <div>
-            <h2>Automatic deletion</h2>
-            <p>Choose how long temporary information is retained.</p>
-          </div>
-        </div>
-
-        <div className={styles.settingsCard}>
-          <div className={styles.settingRow}>
-            <div className={styles.settingIcon}>⌛</div>
-            <div className={styles.settingContent}>
-              <h3>Auto-delete information</h3>
-              <p>
-                Automatically remove eligible temporary data after your selected
-                period.
-              </p>
+          <section className={styles.section}>
+            <div className={styles.sectionHeading}>
+              <span className={styles.sectionIcon}>◈</span>
+              <div>
+                <h2>{t("settings.storageHeading")}</h2>
+                <p>{t("settings.storageSub")}</p>
+              </div>
             </div>
 
-            <button
-              type="button"
-              role="switch"
-              aria-checked={autoDelete}
-              aria-label="Enable automatic deletion"
-              className={`${styles.switch} ${
-                autoDelete ? styles.switchOn : ""
-              }`}
-              onClick={() => void handleAutoDeleteChange()}
-              disabled={isLoadingProfile || isSavingAutoDelete || !user}
-            >
-              <span />
-            </button>
-          </div>
+            <div className={styles.settingsCard}>
+              <div className={styles.settingRow}>
+                <div className={styles.settingIcon}>▣</div>
+                <div className={styles.settingContent}>
+                  <h3>{t("settings.localOnlyTitle")}</h3>
+                  <p>{t("settings.localOnlyBody")}</p>
+                  <span className={styles.statusLabel}>
+                    {t("settings.localOnlyStatus")}
+                  </span>
+                </div>
+              </div>
 
-          {isSavingAutoDelete && (
-            <p role="status">Saving automatic deletion preference...</p>
-          )}
-
-          {autoDelete && (
-            <>
               <div className={styles.cardDivider} />
 
-              <div className={styles.retention}>
-                <h3>Retention period</h3>
-                <p>Choose when eligible temporary data should expire.</p>
-
-                {isLoadingProfile && (
-                  <p role="status">Loading your saved preferences...</p>
-                )}
-
-                {profileError && <p role="alert">{profileError}</p>}
-
-                {saveMessage && <p role="status">{saveMessage}</p>}
-
-                <div className={styles.retentionOptions}>
-                  {retentionOptions.map((hours) => (
-                    <button
-                      type="button"
-                      key={hours}
-                      aria-pressed={retention === hours}
-                      className={`${styles.retentionButton} ${
-                        retention === hours ? styles.retentionSelected : ""
-                      }`}
-                      onClick={() => void handleRetentionChange(hours)}
-                      disabled={
-                        isLoadingProfile ||
-                        isSavingRetention ||
-                        isSavingAutoDelete ||
-                        !user
-                      }
-                    >
-                      {hours === 168 ? "7 days" : `${hours} hours`}
-                    </button>
-                  ))}
+              <div className={styles.settingRow}>
+                <div className={styles.settingIcon}>✓</div>
+                <div className={styles.settingContent}>
+                  <h3>{t("settings.exportConsentTitle")}</h3>
+                  <p>{t("settings.exportConsentBody")}</p>
                 </div>
 
-                {isSavingRetention && (
-                  <p role="status">Saving your preference...</p>
-                )}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={requireConsent}
+                  aria-label={t("settings.exportConsentAria")}
+                  className={`${styles.switch} ${
+                    requireConsent ? styles.switchOn : ""
+                  }`}
+                  onClick={() => void handleConsentChange()}
+                  disabled={isLoadingProfile || isSavingConsent}
+                >
+                  <span />
+                </button>
               </div>
-            </>
-          )}
 
-          {profileError && !autoDelete && <p role="alert">{profileError}</p>}
+              {isSavingConsent && (
+                <p role="status">{t("settings.exportConsentSaving")}</p>
+              )}
 
-          {saveMessage && !autoDelete && <p role="status">{saveMessage}</p>}
-        </div>
-      </section>
+              {consentError && <p role="alert">{consentError}</p>}
 
-      {/* Export and deletion links */}
-      <section className={styles.section}>
-        <div className={styles.sectionHeading}>
-          <span className={styles.sectionIcon}>▤</span>
-          <div>
-            <h2>Manage your data</h2>
-            <p>Access, download, or permanently remove your information.</p>
-          </div>
-        </div>
+              {consentMessage && <p role="status">{consentMessage}</p>}
+            </div>
+          </section>
 
-        <div className={styles.actionCard}>
-          <div className={styles.actionIcon}>↓</div>
-          <div className={styles.actionContent}>
-            <h3>Export my data</h3>
-            <p>Request a copy of your personal information.</p>
-          </div>
+          <section className={styles.section}>
+            <div className={styles.sectionHeading}>
+              <span className={styles.sectionIcon}>◷</span>
+              <div>
+                <h2>{t("settings.autoDeleteHeading")}</h2>
+                <p>{t("settings.autoDeleteSub")}</p>
+              </div>
+            </div>
 
-          <Link to="/settings/export" className={styles.actionLink}>
-            <span>Continue</span>
-            <span aria-hidden="true">→</span>
-          </Link>
-        </div>
+            <div className={styles.settingsCard}>
+              <div className={styles.settingRow}>
+                <div className={styles.settingIcon}>⌛</div>
+                <div className={styles.settingContent}>
+                  <h3>{t("settings.autoDeleteTitle")}</h3>
+                  <p>{t("settings.autoDeleteBody")}</p>
+                </div>
 
-        <div className={`${styles.actionCard} ${styles.deleteCard}`}>
-          <div className={styles.deleteIcon}>⌫</div>
-          <div className={styles.actionContent}>
-            <h3>Delete my data</h3>
-            <p>Permanently remove selected information from your account.</p>
-          </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={autoDelete}
+                  aria-label={t("settings.autoDeleteAria")}
+                  className={`${styles.switch} ${
+                    autoDelete ? styles.switchOn : ""
+                  }`}
+                  onClick={() => void handleAutoDeleteChange()}
+                  disabled={isLoadingProfile || isSavingAutoDelete}
+                >
+                  <span />
+                </button>
+              </div>
 
-          <Link to="/settings/delete" className={styles.deleteLink}>
-            <span>Manage</span>
-            <span aria-hidden="true">→</span>
-          </Link>
-        </div>
-      </section>
+              {isSavingAutoDelete && (
+                <p role="status">{t("settings.autoDeleteSaving")}</p>
+              )}
 
-      <p className={styles.previewNotice}>
-        Your retention period, automatic deletion preference, and export consent
-        preference are saved to your account. Other privacy controls are still a
-        preview and are not yet saved.
-      </p>
+              {autoDelete && (
+                <>
+                  <div className={styles.cardDivider} />
+
+                  <div className={styles.retention}>
+                    <h3>{t("settings.retentionTitle")}</h3>
+                    <p>{t("settings.retentionBody")}</p>
+
+                    {isLoadingProfile && (
+                      <p role="status">{t("settings.retentionLoading")}</p>
+                    )}
+
+                    {profileError && <p role="alert">{profileError}</p>}
+
+                    {saveMessage && <p role="status">{saveMessage}</p>}
+
+                    <div className={styles.retentionOptions}>
+                      {retentionOptions.map((hours) => (
+                        <button
+                          type="button"
+                          key={hours}
+                          aria-pressed={retention === hours}
+                          className={`${styles.retentionButton} ${
+                            retention === hours ? styles.retentionSelected : ""
+                          }`}
+                          onClick={() => void handleRetentionChange(hours)}
+                          disabled={
+                            isLoadingProfile ||
+                            isSavingRetention ||
+                            isSavingAutoDelete
+                          }
+                        >
+                          {hours === 168
+                            ? t("common.days7")
+                            : t("common.hours", { count: hours })}
+                        </button>
+                      ))}
+                    </div>
+
+                    {isSavingRetention && (
+                      <p role="status">{t("settings.retentionSaving")}</p>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {profileError && !autoDelete && (
+                <p role="alert">{profileError}</p>
+              )}
+
+              {saveMessage && !autoDelete && (
+                <p role="status">{saveMessage}</p>
+              )}
+            </div>
+          </section>
+
+          <section className={styles.section}>
+            <div className={styles.sectionHeading}>
+              <span className={styles.sectionIcon}>▤</span>
+              <div>
+                <h2>{t("settings.manageHeading")}</h2>
+                <p>{t("settings.manageSub")}</p>
+              </div>
+            </div>
+
+            <div className={styles.actionCard}>
+              <div className={styles.actionIcon}>↓</div>
+              <div className={styles.actionContent}>
+                <h3>{t("settings.exportTitle")}</h3>
+                <p>{t("settings.exportBody")}</p>
+              </div>
+
+              <Link to="/settings/export" className={styles.actionLink}>
+                <span>{t("common.continue")}</span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+
+            <div className={`${styles.actionCard} ${styles.deleteCard}`}>
+              <div className={styles.deleteIcon}>⌫</div>
+              <div className={styles.actionContent}>
+                <h3>{t("settings.deleteTitle")}</h3>
+                <p>{t("settings.deleteBody")}</p>
+              </div>
+
+              <Link to="/settings/delete" className={styles.deleteLink}>
+                <span>{t("common.manage")}</span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+          </section>
+
+          <p className={styles.previewNotice}>{t("settings.previewNotice")}</p>
+        </>
+      )}
     </main>
   );
 }

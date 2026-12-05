@@ -82,6 +82,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setIsLoading(true);
 
     try {
+      // Encrypted chat ciphertext stays on-device; restores after she signs in again.
       await authService.logout();
       setUser(null);
     } finally {

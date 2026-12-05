@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { WebRoutes } from '@biruh-enat/shared';
 import { lockSafeWordGate } from '../lib/safe-word-gate';
 
 /** FE-2: × or Esc pressed twice within 1s → replace to decoy notes <300ms */
 export function QuickExitButton() {
+  const { t } = useTranslation();
   const lastEsc = useRef(0);
 
   useEffect(() => {
@@ -23,8 +25,8 @@ export function QuickExitButton() {
     <button
       type="button"
       className="quick-exit"
-      aria-label="Quickly hide screen"
-      title="Quick hide"
+      aria-label={t('quickExit.aria')}
+      title={t('quickExit.title')}
       onClick={exitNow}
     >
       <svg

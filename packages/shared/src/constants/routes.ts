@@ -55,5 +55,5 @@ export const ApiRoutes = {
   privacyExport: '/privacy/export',
 } as const;
 
-export const APP_PUBLIC_NAME = 'Daily Notes';
+export const APP_PUBLIC_NAME = 'SHEvolution';
 export const APP_INTERNAL_NAME = 'Biruh-Enat';

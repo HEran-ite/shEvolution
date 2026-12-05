@@ -14,3 +14,5 @@ coverage/
 .idea/
 .vscode/*.local.json
 apps/web/.env.vercel.local
+.vercel
+.env*

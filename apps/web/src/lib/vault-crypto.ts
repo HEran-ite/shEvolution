@@ -145,3 +145,46 @@ export async function decryptToBytes(
     fileName: blob.fileName,
   };
 }
+
+export type EncryptedJsonBlob = {
+  saltB64: string;
+  ivB64: string;
+  ciphertextB64: string;
+};
+
+/** AES-GCM JSON envelope — used for on-device encrypted chat history (FE-5). */
+export async function encryptJson(
+  value: unknown,
+  passphrase: string,
+): Promise<EncryptedJsonBlob> {
+  const plain = new TextEncoder().encode(JSON.stringify(value));
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(passphrase, salt as BufferSource);
+  const cipherBuf = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: iv as BufferSource },
+    key,
+    plain,
+  );
+  return {
+    saltB64: bufToB64(salt),
+    ivB64: bufToB64(iv),
+    ciphertextB64: bufToB64(cipherBuf),
+  };
+}
+
+export async function decryptJson<T>(
+  blob: EncryptedJsonBlob,
+  passphrase: string,
+): Promise<T> {
+  const salt = b64ToBuf(blob.saltB64);
+  const iv = b64ToBuf(blob.ivB64);
+  const cipher = b64ToBuf(blob.ciphertextB64);
+  const key = await deriveKey(passphrase, salt);
+  const plain = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv },
+    key,
+    cipher as BufferSource,
+  );
+  return JSON.parse(new TextDecoder().decode(plain)) as T;
+}

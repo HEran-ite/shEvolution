@@ -1,9 +1,10 @@
+import { isLang, type Lang } from "@biruh-enat/shared";
 import { supabase } from "../../../lib/supabase";
 
 export type UserProfile = {
   id: string;
   alias: string | null;
-  lang: string;
+  lang: Lang;
   auto_delete_hours: number;
   auto_delete_enabled: boolean;
   require_export_consent: boolean;
@@ -57,7 +58,7 @@ function withDefaults(
   return {
     id: row.id,
     alias: row.alias,
-    lang: row.lang ?? "am",
+    lang: isLang(row.lang) ? row.lang : "am",
     auto_delete_hours: row.auto_delete_hours ?? DEFAULT_RETENTION_HOURS,
     auto_delete_enabled:
       row.auto_delete_enabled ??
@@ -253,4 +254,43 @@ export async function updateMyExportConsent(
 
   writeLocalPrefs(user.id, { require_export_consent: required });
   return data as UserProfile;
+}
+
+export async function updateMyLang(lang: Lang): Promise<UserProfile> {
+  if (!isLang(lang)) {
+    throw new Error("Invalid language.");
+  }
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError) throw authError;
+
+  if (!user) {
+    throw new Error("You must be signed in to update language settings.");
+  }
+
+  const local = readLocalPrefs(user.id);
+
+  let { data, error } = await supabase
+    .from("profiles")
+    .update({ lang })
+    .eq("id", user.id)
+    .select(PROFILE_FIELDS)
+    .single();
+
+  if (error && isMissingColumnError(error)) {
+    ({ data, error } = await supabase
+      .from("profiles")
+      .update({ lang })
+      .eq("id", user.id)
+      .select(PROFILE_FIELDS_LEGACY)
+      .single());
+  }
+
+  if (error) throw error;
+
+  return withDefaults(data as UserProfile, local);
 }

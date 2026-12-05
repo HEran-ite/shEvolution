@@ -1,15 +1,14 @@
 /**
- * Vercel serverless proxy → Render Express API.
+ * Vercel Node handler for `/api/*`.
  *
- * Set on Vercel (Production + Preview):
- *   API_PROXY_TARGET=https://YOUR-SERVICE.onrender.com
- * (no trailing /api — this function appends /api/…)
- *
- * Keeps the web app on relative `/api` so local Vite proxy still works.
+ * Prefers `API_PROXY_TARGET` (Render). Otherwise loads Express via dynamic
+ * import (API is ESM; this function is compiled as CJS by Vercel).
  */
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { Express } from 'express';
 
 export const config = {
-  runtime: 'edge',
+  maxDuration: 60,
 };
 
 function proxyTarget(): string | null {
@@ -22,67 +21,111 @@ function proxyTarget(): string | null {
   return raw.replace(/\/$/, '').replace(/\/api$/i, '');
 }
 
-export default async function handler(request: Request): Promise<Response> {
-  const base = proxyTarget();
-  if (!base) {
-    return Response.json(
-      {
-        error: {
-          code: 'API_NOT_CONFIGURED',
-          message:
-            'Set API_PROXY_TARGET on Vercel to your Render origin (e.g. https://your-service.onrender.com), then redeploy.',
-          details: null,
-        },
-      },
-      { status: 503 },
-    );
+async function proxyToRender(
+  req: VercelRequest,
+  res: VercelResponse,
+  base: string,
+): Promise<void> {
+  const incomingPath = req.url || '/api';
+  const pathWithQuery = incomingPath.startsWith('/api')
+    ? incomingPath
+    : `/api${incomingPath.startsWith('/') ? '' : '/'}${incomingPath}`;
+  const targetUrl = `${base}${pathWithQuery}`;
+
+  const headers = new Headers();
+  for (const [key, value] of Object.entries(req.headers)) {
+    if (value == null) continue;
+    const lower = key.toLowerCase();
+    if (
+      lower === 'host' ||
+      lower === 'connection' ||
+      lower === 'content-length'
+    ) {
+      continue;
+    }
+    if (Array.isArray(value)) headers.set(key, value.join(','));
+    else headers.set(key, value);
   }
 
-  const incoming = new URL(request.url);
-  // /api/chat → chat ; /api/evidence/x → evidence/x
-  const suffix = incoming.pathname.replace(/^\/api\/?/, '');
-  const targetUrl = `${base}/api/${suffix}${incoming.search}`;
+  const method = (req.method || 'GET').toUpperCase();
+  const init: RequestInit = { method, headers, redirect: 'manual' };
 
-  const headers = new Headers(request.headers);
-  headers.delete('host');
-  headers.delete('connection');
-  headers.delete('content-length');
-
-  const init: RequestInit = {
-    method: request.method,
-    headers,
-    redirect: 'manual',
-  };
-
-  if (request.method !== 'GET' && request.method !== 'HEAD') {
-    init.body = request.body;
-    // @ts-expect-error duplex required for streaming body in undici/edge
-    init.duplex = 'half';
+  if (method !== 'GET' && method !== 'HEAD') {
+    if (req.body == null) {
+      init.body = undefined;
+    } else if (Buffer.isBuffer(req.body)) {
+      init.body = new Uint8Array(req.body);
+    } else if (typeof req.body === 'string') {
+      init.body = req.body;
+    } else {
+      init.body = JSON.stringify(req.body);
+      if (!headers.has('content-type')) {
+        headers.set('content-type', 'application/json');
+      }
+    }
   }
 
   try {
     const upstream = await fetch(targetUrl, init);
-    const outHeaders = new Headers(upstream.headers);
-    outHeaders.delete('content-encoding');
-    outHeaders.delete('transfer-encoding');
-    outHeaders.set('cache-control', 'no-store');
-
-    return new Response(upstream.body, {
-      status: upstream.status,
-      statusText: upstream.statusText,
-      headers: outHeaders,
+    res.status(upstream.status);
+    upstream.headers.forEach((v, k) => {
+      const lower = k.toLowerCase();
+      if (
+        lower === 'content-encoding' ||
+        lower === 'transfer-encoding' ||
+        lower === 'content-length'
+      ) {
+        return;
+      }
+      res.setHeader(k, v);
     });
+    res.setHeader('cache-control', 'no-store');
+    res.send(Buffer.from(await upstream.arrayBuffer()));
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Proxy failed';
-    return Response.json(
-      {
-        error: {
-          code: 'PROXY_ERROR',
-          message: `Could not reach Render API (${base}): ${message}`,
-          details: null,
-        },
+    res.status(502).json({
+      error: {
+        code: 'PROXY_ERROR',
+        message: `Could not reach API (${base}): ${message}`,
+        details: null,
       },
-      { status: 502 },
-    );
+    });
+  }
+}
+
+let expressApp: Express | null = null;
+
+async function getExpressApp(): Promise<Express> {
+  if (expressApp) return expressApp;
+  // Dynamic import — required because apps/api is "type":"module" ESM.
+  const mod = await import('../apps/api/dist/app.js');
+  expressApp = mod.createApp();
+  return expressApp;
+}
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  const base = proxyTarget();
+  if (base) {
+    await proxyToRender(req, res, base);
+    return;
+  }
+
+  try {
+    const app = await getExpressApp();
+    app(req as never, res as never);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'API failed';
+    if (!res.headersSent) {
+      res.status(500).json({
+        error: {
+          code: 'INTERNAL',
+          message,
+          details: {
+            hint:
+              'Set API_PROXY_TARGET to a live Render origin, or set GEMINI_API_KEY on Vercel.',
+          },
+        },
+      });
+    }
   }
 }
