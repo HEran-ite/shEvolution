@@ -1,12 +1,11 @@
 /**
  * Vercel Node handler for `/api/*`.
  *
- * 1) If `API_PROXY_TARGET` is set → proxy to Render (or any Express host).
- * 2) Else → run the Express app in this function (needs GEMINI_* on Vercel).
+ * Prefers `API_PROXY_TARGET` (Render). Otherwise serves Express from
+ * `apps/api/dist` (built in vercel.json buildCommand).
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-// Static import so Vercel bundles the Express app into this function.
-import { createApp } from '../apps/api/src/app.js';
+import { createApp } from '../apps/api/dist/app.js';
 
 export const config = {
   maxDuration: 60,
@@ -81,8 +80,7 @@ async function proxyToRender(
       res.setHeader(k, v);
     });
     res.setHeader('cache-control', 'no-store');
-    const buf = Buffer.from(await upstream.arrayBuffer());
-    res.send(buf);
+    res.send(Buffer.from(await upstream.arrayBuffer()));
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Proxy failed';
     res.status(502).json({
@@ -115,7 +113,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           message,
           details: {
             hint:
-              'Set API_PROXY_TARGET to a live Render origin, or set GEMINI_API_KEY on Vercel for in-function API.',
+              'Set API_PROXY_TARGET to a live Render origin, or set GEMINI_API_KEY on Vercel.',
           },
         },
       });
