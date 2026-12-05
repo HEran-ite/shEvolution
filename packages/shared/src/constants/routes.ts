@@ -22,6 +22,7 @@ export const ApiRoutes = {
   chat: '/chat',
   tts: '/tts',
   oauthGoogleStart: '/oauth/google/start',
+  oauthGoogleBegin: '/oauth/google/begin',
   oauthGoogleCallback: '/oauth/google/callback',
   oauthGoogleStatus: '/oauth/google/status',
   oauthGoogleDemo: '/oauth/google/demo',
