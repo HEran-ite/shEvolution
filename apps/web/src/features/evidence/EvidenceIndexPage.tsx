@@ -127,6 +127,13 @@ export function EvidenceIndexPage() {
             <strong>restart the API</strong> (editing .env alone does nothing). Also run the Evidence
             SQL migration once.
           </>
+        ) : persistenceReason === 'schema_missing' ? (
+          <>
+            <strong>Vault tables not created yet.</strong> Run{' '}
+            <code>supabase/migrations/20261205150000_evidence_vault.sql</code> in the Supabase SQL
+            editor (creates <code>evidence_items</code>, <code>custody_log</code>, and the{' '}
+            <code>vault</code> bucket). Until then, saves stay temporary in API memory.
+          </>
         ) : isAuthenticated && !apiSignedIn ? (
           <>
             <strong>Browser signed in, API still anonymous.</strong> Soft-refresh the page so your

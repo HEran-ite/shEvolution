@@ -13,7 +13,8 @@ export type VaultPersistence = 'supabase' | 'memory';
 export type VaultPersistenceReason =
   | 'supabase'
   | 'anonymous'
-  | 'no_service_role';
+  | 'no_service_role'
+  | 'schema_missing';
 
 export interface EvidenceListResult {
   items: EvidenceMetadata[];
@@ -141,7 +142,8 @@ export function createApiEvidenceRepository(): EvidenceRepository {
         persistenceReason:
           response.persistenceReason === 'supabase' ||
           response.persistenceReason === 'anonymous' ||
-          response.persistenceReason === 'no_service_role'
+          response.persistenceReason === 'no_service_role' ||
+          response.persistenceReason === 'schema_missing'
             ? response.persistenceReason
             : response.persistence === 'supabase'
               ? 'supabase'
