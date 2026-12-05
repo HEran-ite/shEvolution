@@ -29,8 +29,8 @@ export function QuickExitButton() {
       <span aria-hidden>👁‍🗨</span>
       <style>{`
         .quick-exit {
-          width: 2.25rem;
-          height: 2.25rem;
+          width: 2.5rem;
+          height: 2.5rem;
           border-radius: 9999px;
           border: 1px solid var(--color-outline-variant);
           background: var(--color-surface-low);
@@ -39,6 +39,9 @@ export function QuickExitButton() {
           align-items: center;
           justify-content: center;
           line-height: 1;
+          font-size: 1.05rem;
+          flex-shrink: 0;
+          -webkit-tap-highlight-color: transparent;
         }
         .quick-exit:hover {
           background: var(--color-lavender);

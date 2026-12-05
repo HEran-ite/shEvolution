@@ -1,4 +1,6 @@
-/** SRS §3.4 — verified Ethiopian law articles for RAG (English demo corpus). */
+/** SRS §3.4 — Ethiopian law articles + multilingual rights guides for RAG. */
+
+import rightsGuides from "./corpus/rights-guides.json" with { type: "json" };
 
 export type LawChunk = {
   id: string;
@@ -10,7 +12,7 @@ export type LawChunk = {
   embedding?: number[];
 };
 
-export const LAW_CHUNKS: LawChunk[] = [
+const LAW_ARTICLES: LawChunk[] = [
   {
     id: "const-35",
     instrument: "Constitution (Proc. 1/1995)",
@@ -139,4 +141,9 @@ export const LAW_CHUNKS: LawChunk[] = [
     text: "Art. 28 — Right to erasure.",
     url: "https://justice.gov.et/en/law/personal-data-protection-proclamation/",
   },
+];
+
+export const LAW_CHUNKS: LawChunk[] = [
+  ...LAW_ARTICLES,
+  ...(rightsGuides as LawChunk[]),
 ];

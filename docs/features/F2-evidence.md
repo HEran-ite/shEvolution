@@ -33,4 +33,4 @@ Passphrase never leaves the browser.
 
 ## AI summary (P4)
 
-`POST /api/evidence/summary` with metadata + her notes only — neutral, factual; provisions from RAG only; no guilt conclusions.
+`POST /api/evidence/summary` with metadata + her notes only — counsel-grade pack: purpose, methodology (SHA-256 + AES-GCM + custody chain), factual narrative, chronology, EX-00N exhibit schedule, integrity + authentication notes (Proc. 958/2016 Arts. 33–34 when retrieved), cited provisions with relevance, limitations, EWLA disclaimer. Neutral / no guilt conclusions. PDF (`vault-pdf.ts`) renders the full schedule for lawyer handoff.

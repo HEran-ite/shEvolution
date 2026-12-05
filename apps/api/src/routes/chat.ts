@@ -21,7 +21,7 @@ export function chatRouter(llm: LLMProvider): Router {
         [...messages].reverse().find((m: { role?: string }) => m.role === "user")
           ?.content || "";
 
-      const chunks = await retrieveLaw(llm, String(lastUser));
+      const chunks = await retrieveLaw(llm, String(lastUser), 5, 0.15, lang);
       const priorAssistant = messages.filter(
         (m: { role?: string }) => m.role === "assistant",
       ).length;

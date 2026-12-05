@@ -39,6 +39,67 @@ const SUGGESTIONS = [
   'What does Ethiopian law say about online rights?',
 ];
 
+/** User wants the in-app court PDF — do not send these to chat LLM. */
+function isEvidencePdfIntent(text: string): boolean {
+  const t = text.toLowerCase().trim();
+  if (!t) return false;
+  const patterns = [
+    /\bprepare\b.*\b(pdf|file|pack|evidence|document)\b/,
+    /\b(generate|create|make|build|export|download)\b.*\b(pdf|pack|file)\b/,
+    /\b(pdf|court)\b.*\b(pack|file|evidence|document)\b/,
+    /\bevidence\s+pack\b/,
+    /\bcourt[- ]?(ready|presentable)?\s*(pdf|file|pack)?\b/,
+    /^(prepare|make|build)\s+(the\s+)?file$/,
+    /^prepare\s+pdf$/,
+    /^yes,?\s*prepare\s+pdf$/,
+  ];
+  return patterns.some((re) => re.test(t));
+}
+
+function isCancelIntent(text: string): boolean {
+  return /^(cancel|stop|never\s*mind|forget\s*it|not\s*now)\b/i.test(text.trim());
+}
+
+function isSkipIntent(text: string): boolean {
+  return /^(skip|pass|prefer\s+not|no\s+comment|none|n\/?a|not\s+sure)\b/i.test(
+    text.trim(),
+  );
+}
+
+/** Short intake before generating the counsel PDF (consent + situation). */
+const PACK_INTAKE_QUESTIONS: Array<{ key: string; label: string; prompt: string }> = [
+  {
+    key: 'what_happened',
+    label: 'What the materials show',
+    prompt:
+      'Before I prepare the PDF, I need to understand the situation — only what you choose to share.\n\n1/4 — In a few sentences, what do these screenshots show? (Say “skip” for any question, or “cancel” to stop.)',
+  },
+  {
+    key: 'when',
+    label: 'Approximate timing',
+    prompt:
+      '2/4 — About when did this happen, or when did you save these? (a date, period, or “not sure”)',
+  },
+  {
+    key: 'channel',
+    label: 'Channel / platform',
+    prompt:
+      '3/4 — Where did this happen online? (Telegram, SMS, Facebook, Instagram, email, other…)',
+  },
+  {
+    key: 'intended_use',
+    label: 'Intended use',
+    prompt:
+      '4/4 — Who is this pack mainly for right now? (lawyer / EWLA, police, keep for myself, or other). After this I’ll prepare the PDF.',
+  },
+];
+
+type PackIntake = {
+  evidenceIds: string[];
+  step: number;
+  answers: Array<{ key: string; label: string; value: string }>;
+};
+
 const LANG_BCP47: Record<string, string> = {
   en: 'en-US',
   am: 'am-ET',
@@ -149,6 +210,9 @@ export function AssistantPage() {
   const [gmailBusy, setGmailBusy] = useState(false);
   const [gmailError, setGmailError] = useState('');
   const [history, setHistory] = useState<ChatMessage[]>([]);
+  const [packIntake, setPackIntake] = useState<PackIntake | null>(null);
+  const packIntakeRef = useRef<PackIntake | null>(null);
+  packIntakeRef.current = packIntake;
   const [items, setItems] = useState<ThreadItem[]>([
     {
       id: 'welcome',
@@ -345,6 +409,191 @@ export function AssistantPage() {
     sessionStorage.setItem(PASS_KEY, value);
   }
 
+  function askIntakeQuestion(intake: PackIntake) {
+    const q = PACK_INTAKE_QUESTIONS[intake.step];
+    if (!q) return;
+    setItems((prev) => [
+      ...prev,
+      {
+        id: `a-${Date.now()}`,
+        kind: 'assistant',
+        text: q.prompt,
+        time: nowLabel(),
+      },
+    ]);
+    void speak(q.prompt);
+    setStatus(`Evidence intake ${intake.step + 1}/${PACK_INTAKE_QUESTIONS.length}`);
+  }
+
+  async function beginEvidenceIntake(preferredIds?: string[]) {
+    setBusy(true);
+    setStatus('Checking vault…');
+    try {
+      let ids = preferredIds?.length ? [...preferredIds] : [];
+      if (!ids.length) {
+        const listed = await listEvidence();
+        ids = (listed.items || []).map((it) => it.id);
+        setVaultCount(ids.length);
+      } else {
+        setVaultCount(ids.length);
+      }
+
+      if (!ids.length) {
+        const text =
+          'You do not have screenshots in the vault yet. Attach images with the paperclip, save them, then say “prepare PDF”.';
+        setItems((prev) => [
+          ...prev,
+          { id: `a-${Date.now()}`, kind: 'assistant', text, time: nowLabel() },
+        ]);
+        void speak(text);
+        setStatus('');
+        return;
+      }
+
+      const intake: PackIntake = {
+        evidenceIds: ids,
+        step: 0,
+        answers: [],
+      };
+      setPackIntake(intake);
+      packIntakeRef.current = intake;
+      askIntakeQuestion(intake);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not start evidence intake';
+      setStatus(msg);
+      setItems((prev) => [
+        ...prev,
+        { id: `err-${Date.now()}`, kind: 'assistant', text: msg, time: nowLabel() },
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function formatIntakeNotes(
+    answers: PackIntake['answers'],
+    itemCount: number,
+  ): string {
+    const lines = [
+      'User-approved situation notes for counsel pack (she answered intake questions):',
+      `Vault items in pack: ${itemCount}`,
+    ];
+    for (const a of answers) {
+      lines.push(`- ${a.label}: ${a.value}`);
+    }
+    lines.push(
+      'Use only these notes plus item metadata. Neutral factual tone. No guilt conclusions.',
+    );
+    return lines.join('\n');
+  }
+
+  async function finishEvidenceIntake(intake: PackIntake) {
+    setPackIntake(null);
+    packIntakeRef.current = null;
+    setBusy(true);
+    setStatus('Preparing evidence PDF…');
+    try {
+      let pass = getPass();
+      if (!pass || pass.length < 6) {
+        const typed = window.prompt(
+          'Enter your vault password to unlock screenshots and build the PDF',
+        );
+        if (!typed || typed.length < 6) {
+          const text =
+            'PDF cancelled — vault password is required to unlock your screenshots. Your answers were not saved to a pack.';
+          setItems((prev) => [
+            ...prev,
+            {
+              id: `a-${Date.now()}`,
+              kind: 'assistant',
+              text,
+              time: nowLabel(),
+            },
+          ]);
+          void speak(text);
+          setStatus('');
+          return;
+        }
+        setPass(typed);
+        pass = typed;
+      }
+
+      const notes = formatIntakeNotes(
+        intake.answers,
+        intake.evidenceIds.length,
+      );
+      const ack = `Thank you. Building a court-oriented PDF from your ${intake.evidenceIds.length} vault item(s) with the details you shared…`;
+      setItems((prev) => [
+        ...prev,
+        { id: `a-${Date.now()}`, kind: 'assistant', text: ack, time: nowLabel() },
+      ]);
+      void speak(ack);
+
+      await buildPack(intake.evidenceIds, pass, notes);
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message.includes('OperationError') ||
+            err.message.toLowerCase().includes('decrypt')
+            ? 'Wrong vault password for these files. Try again, or re-upload with a password you remember.'
+            : err.message
+          : 'Could not build PDF';
+      setStatus(msg);
+      setItems((prev) => [
+        ...prev,
+        { id: `err-${Date.now()}`, kind: 'assistant', text: msg, time: nowLabel() },
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePackIntakeAnswer(trimmed: string) {
+    const intake = packIntakeRef.current;
+    if (!intake) return;
+
+    if (isCancelIntent(trimmed)) {
+      setPackIntake(null);
+      packIntakeRef.current = null;
+      const text =
+        'Okay — I stopped the evidence pack. Your screenshots stay in the vault. Say “prepare PDF” anytime to try again.';
+      setItems((prev) => [
+        ...prev,
+        { id: `a-${Date.now()}`, kind: 'assistant', text, time: nowLabel() },
+      ]);
+      void speak(text);
+      setStatus('');
+      return;
+    }
+
+    const q = PACK_INTAKE_QUESTIONS[intake.step];
+    if (!q) return;
+
+    const value = isSkipIntent(trimmed)
+      ? 'Not stated (user skipped)'
+      : trimmed;
+
+    const next: PackIntake = {
+      ...intake,
+      step: intake.step + 1,
+      answers: [
+        ...intake.answers,
+        { key: q.key, label: q.label, value },
+      ],
+    };
+
+    if (next.step >= PACK_INTAKE_QUESTIONS.length) {
+      setPackIntake(next);
+      packIntakeRef.current = next;
+      await finishEvidenceIntake(next);
+      return;
+    }
+
+    setPackIntake(next);
+    packIntakeRef.current = next;
+    askIntakeQuestion(next);
+  }
+
   async function sendChat(text: string) {
     const trimmed = text.trim();
     if (!trimmed || busy) return;
@@ -366,12 +615,26 @@ export function AssistantPage() {
     ];
     setHistory(nextHistory);
 
+    // Active evidence intake — collect answers before building PDF
+    if (packIntakeRef.current) {
+      setBusy(false);
+      await handlePackIntakeAnswer(trimmed);
+      return;
+    }
+
+    // Start intake (never jump straight to PDF; never ask Gemini to print files)
+    if (isEvidencePdfIntent(trimmed)) {
+      setBusy(false);
+      await beginEvidenceIntake();
+      return;
+    }
+
     try {
       const contextBits = [
         'Keep replies concise and empowering. You are her daily assistant first.',
         vaultCount > 0
-          ? `She has ${vaultCount} saved screenshot(s) available if she asks about evidence.`
-          : '',
+          ? `She has ${vaultCount} saved screenshot(s) in the vault. If she wants a PDF/file/pack, tell her to say "prepare PDF" — the app will ask a few situation questions first, then build the PDF. Never tell her to print or merge files manually.`
+          : 'She has no vault screenshots yet. For an evidence PDF she must attach images first.',
       ]
         .filter(Boolean)
         .join(' ');
@@ -445,9 +708,17 @@ export function AssistantPage() {
     return savedIds;
   }
 
-  async function buildPack(ids: string[], pass: string) {
+  async function buildPack(ids: string[], pass: string, userNotes = '') {
     setStatus('Decrypting screenshots…');
-    const decrypted = [];
+    const decrypted: Array<{
+      id: string;
+      fileName: string;
+      mime: string;
+      sha256: string;
+      deviceTime?: string;
+      receivedAt?: string;
+      bytes: Uint8Array;
+    }> = [];
     for (const id of ids) {
       const blob = await getEvidenceBlob(id);
       const plain = await decryptToBytes(blob, pass);
@@ -462,18 +733,53 @@ export function AssistantPage() {
       });
     }
 
-    setStatus('Writing summary…');
+    setStatus('Writing counsel pack summary…');
+    const fallbackNarrative = `The producing party preserved ${decrypted.length} digital item(s). Each item was hashed (SHA-256) on-device before encrypted upload. This pack is for counsel review; it is not a finding of liability.`;
     let summary = {
-      incident_summary: `Evidence pack with ${decrypted.length} screenshot(s).`,
+      document_title: 'Digital Evidence Pack — Integrity Schedule',
+      purpose:
+        'Assist counsel or legal aid in reviewing preserved digital materials; not a finding of fact.',
+      methodology:
+        'Client-side SHA-256 hashing and AES-256-GCM encryption before upload; server stores ciphertext only; pack assembled locally after decryption; append-only custody hash chain.',
+      factual_narrative: fallbackNarrative,
+      incident_summary: fallbackNarrative,
+      chronology: [] as Array<{
+        when_utc?: string;
+        what_observed?: string;
+        exhibit_ids?: string[];
+      }>,
+      conduct_labels: [] as string[],
+      exhibit_schedule: decrypted.map((d, i) => ({
+        exhibit_id: `EX-${String(i + 1).padStart(3, '0')}`,
+        item_id: d.id,
+        file_name: d.fileName,
+        mime_type: d.mime,
+        device_time_utc: d.deviceTime,
+        received_at_utc: d.receivedAt,
+        sha256: d.sha256,
+        source: 'screenshot',
+        neutral_description: 'Digital screenshot preserved from user device.',
+      })),
+      integrity_statement:
+        'SHA-256 was computed on-device before upload. Any change to file bytes yields a different digest. Custody entries form a hash chain.',
+      authentication_notes:
+        'Under Computer Crime Proclamation No. 958/2016 Arts. 33–34 where applicable, electronic records may be admissible and the producing party bears the burden of authenticity.',
       applicable_provisions: [] as Array<{
         instrument?: string;
         article?: string;
+        relevance?: string;
       }>,
+      limitations:
+        'Pack does not guarantee court admission. Image contents were not independently verified beyond available metadata.',
+      disclaimer:
+        'This is legal information, not legal advice. For advice contact EWLA (ewla-et.org) or a legal-aid centre.',
     };
     try {
       const res = await postEvidenceSummary({
         itemIds: ids,
-        userNotes: '',
+        userNotes:
+          userNotes.trim() ||
+          'Prepare a formal counsel handoff pack from metadata only. Neutral language. No guilt conclusions. Situation details were not provided by the user.',
         metadata: decrypted.map((d) => ({
           id: d.id,
           fileName: d.fileName,
@@ -481,17 +787,43 @@ export function AssistantPage() {
           sha256: d.sha256,
           deviceTime: d.deviceTime,
           receivedAt: d.receivedAt,
+          source: 'screenshot',
         })),
       });
       if (!('error' in res && res.error)) {
+        const narrative =
+          res.factual_narrative ||
+          res.incident_summary ||
+          summary.factual_narrative;
         summary = {
-          incident_summary:
-            res.incident_summary || summary.incident_summary,
+          ...summary,
+          ...res,
+          factual_narrative: narrative,
+          incident_summary: narrative,
+          exhibit_schedule: res.exhibit_schedule?.length
+            ? res.exhibit_schedule.map((ex, i) => ({
+                exhibit_id:
+                  ex.exhibit_id ||
+                  `EX-${String(i + 1).padStart(3, '0')}`,
+                item_id: ex.item_id || ids[i] || '',
+                file_name: ex.file_name || decrypted[i]?.fileName || '',
+                mime_type: ex.mime_type || decrypted[i]?.mime || '',
+                device_time_utc:
+                  ex.device_time_utc || decrypted[i]?.deviceTime,
+                received_at_utc:
+                  ex.received_at_utc || decrypted[i]?.receivedAt || '',
+                sha256: ex.sha256 || decrypted[i]?.sha256 || '',
+                source: ex.source || 'screenshot',
+                neutral_description:
+                  ex.neutral_description ||
+                  'Digital item preserved from user device.',
+              }))
+            : summary.exhibit_schedule,
           applicable_provisions: res.applicable_provisions || [],
         };
       }
     } catch {
-      /* local fallback */
+      /* local professional fallback */
     }
 
     setStatus('Building PDF…');
@@ -499,7 +831,9 @@ export function AssistantPage() {
     const pdfBytes = await buildEvidencePdf({
       summary,
       items: decrypted,
-      custody: (custody.entries || []).filter((e) => ids.includes(e.evidenceId)),
+      custody: (custody.entries || []).filter((e) =>
+        ids.includes(e.evidenceId),
+      ),
     });
     await markEvidenceExported(ids).catch(() => undefined);
 
@@ -508,8 +842,8 @@ export function AssistantPage() {
       new Blob([Uint8Array.from(pdfBytes)], { type: 'application/pdf' }),
     );
     const blurb =
-      summary.incident_summary ||
-      'Evidence pack with hashes, custody chain, and screenshots.';
+      summary.document_title ||
+      'Digital evidence pack with integrity schedule and custody log.';
     setItems((prev) => [
       ...prev,
       {
@@ -521,7 +855,9 @@ export function AssistantPage() {
         time: nowLabel(),
       },
     ]);
-    void speak(`Your court evidence PDF is ready. ${blurb}`);
+    void speak(
+      'Your court-oriented evidence PDF is ready for counsel review.',
+    );
     setStatus('PDF ready in chat');
   }
 
@@ -573,13 +909,13 @@ export function AssistantPage() {
           id: `choice-${Date.now()}`,
           kind: 'choice',
           title: 'Saved to your evidence vault.',
-          body: 'Want me to prepare a court-presentable PDF (hashes, custody chain, and images)?',
+          body: 'I can prepare a court-presentable PDF. First I’ll ask a few short questions about the situation (you can skip any), then build the pack.',
           evidenceIds: ids,
           time: nowLabel(),
         },
       ]);
       void speak(
-        'Saved to your evidence vault. Want me to prepare a court-presentable PDF?',
+        'Saved to your evidence vault. Want me to prepare a court-presentable PDF? I’ll ask a few questions first.',
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Upload failed';
@@ -617,44 +953,8 @@ export function AssistantPage() {
       return;
     }
 
-    let pass = getPass();
-    if (!pass) {
-      const typed = window.prompt('Enter your vault password to build the PDF');
-      if (!typed || typed.length < 6) {
-        setItems((prev) => [
-          ...prev,
-          {
-            id: `a-${Date.now()}`,
-            kind: 'assistant',
-            text: 'PDF cancelled — vault password is required to unlock the screenshots.',
-            time: nowLabel(),
-          },
-        ]);
-        return;
-      }
-      setPass(typed);
-      pass = typed;
-    }
-
-    setBusy(true);
-    try {
-      await buildPack(evidenceIds, pass);
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message.includes('OperationError') ||
-            err.message.toLowerCase().includes('decrypt')
-            ? 'Wrong vault password for these files. Upload a new screenshot and set the password again.'
-            : err.message
-          : 'Could not build PDF';
-      setStatus(msg);
-      setItems((prev) => [
-        ...prev,
-        { id: `err-${Date.now()}`, kind: 'assistant', text: msg, time: nowLabel() },
-      ]);
-    } finally {
-      setBusy(false);
-    }
+    // Ask situation questions first — then generate PDF
+    await beginEvidenceIntake(evidenceIds);
   }
 
   function onSubmit(e: FormEvent) {
