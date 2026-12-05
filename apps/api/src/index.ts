@@ -1,5 +1,5 @@
 /**
- * SHEvolution API entry.
+ * Daily Notes / Biruh-Enat API entry.
  * Feature routers mount under /api. Demo static UI lives in apps/api/public.
  */
 import cors from "cors";
@@ -11,6 +11,7 @@ import {
   geminiReady,
   googleOAuthConfigured,
   moderationReady,
+  supabaseConfigured,
 } from "./config.js";
 import { createGeminiProvider } from "./services/ai/gemini.js";
 import { setLLMProvider } from "./services/ai/provider.js";
@@ -51,6 +52,23 @@ app.get("/api/health", (_req, res) => {
     moderation: {
       ready: moderationReady(),
       ...moderationProviderStatus(),
+    },
+    supabase: {
+      configured: supabaseConfigured(),
+      urlSet: Boolean(config.supabase.url),
+      /** Exposure Chain does not require Supabase yet (in-memory batches). */
+      usedByExposure: false,
+    },
+    exposure: {
+      routes: [
+        "POST /api/exposure/ingest",
+        "POST /api/exposure/analyze",
+        "GET /api/exposure/chains/:batchId",
+        "PATCH /api/exposure/inferences/:id",
+        "GET /api/jobs/:id",
+      ],
+      storage: "memory",
+      demoProfile: "selam_synthetic",
     },
     stopNcii: {
       mode: "hash_on_device_handoff",
@@ -109,7 +127,7 @@ app.use(
 );
 
 app.listen(config.port, () => {
-  console.log(`SHEvolution API on http://localhost:${config.port}`);
+  console.log(`Daily Notes API on http://localhost:${config.port}`);
   console.log(
     `Gemini model=${config.gemini.model} key=${config.gemini.apiKey ? "set" : "missing"} demo=${config.demoMode}`,
   );
@@ -119,5 +137,8 @@ app.listen(config.port, () => {
   );
   console.log(
     `Gmail OAuth configured=${googleOAuthConfigured()} (demo connect always available)`,
+  );
+  console.log(
+    `Supabase configured=${supabaseConfigured()} (Exposure storage=memory until Melekte wires DB)`,
   );
 });

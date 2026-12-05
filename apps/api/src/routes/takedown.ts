@@ -30,7 +30,7 @@ export function takedownRouter(): Router {
         formUrl: "https://stopncii.org/",
         appPath: "/ncii/",
         prefilledText:
-          "Open /ncii/ in SHEvolution: hash on-device → consent → Open StopNCII (you submit). Partners match copies.",
+          "Open /ncii/ in Daily Notes: hash on-device → consent → Open StopNCII (you submit). Partners match copies.",
         channel: "stopncii",
       },
       {

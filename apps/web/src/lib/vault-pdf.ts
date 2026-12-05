@@ -88,7 +88,7 @@ export async function buildEvidencePdf(input: {
   {
     const page = doc.addPage([595, 842]);
     let y = 780;
-    y = drawLines(page, y, ['SHEvolution — Evidence Pack'], {
+    y = drawLines(page, y, ['Daily Notes — Evidence Pack'], {
       size: 18,
       bold: true,
       gap: 10,

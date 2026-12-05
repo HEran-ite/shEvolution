@@ -227,3 +227,98 @@ export function gmailOAuthStartUrl() {
   const base = import.meta.env.VITE_API_BASE ?? '/api';
   return `${base}${ApiRoutes.oauthGoogleStart}`;
 }
+
+/* ——— Exposure Chain (Yordi · FE-8/9/10) ——— */
+
+export type ExposureIngestResponse = {
+  batchId: string;
+  expiresAt: string;
+  source?: string;
+};
+
+export type ExposureJobResult = {
+  batchId: string;
+  chain: {
+    fragments: Array<{
+      id: string;
+      post_ref: string;
+      clue_type: string;
+      value: string;
+      method: string;
+      confidence: number;
+      posted_at?: string;
+    }>;
+    inferences: Array<{
+      id: string;
+      from: string[];
+      conclusion: string;
+      harm_type: string;
+      risk: string;
+      fix: { type: string; target: string; instruction: string };
+    }>;
+  };
+  inferenceStatus?: Record<string, 'open' | 'fixed' | 'dismissed'>;
+  fallback?: boolean;
+  warning?: string;
+};
+
+export type JobPollResponse = {
+  status: 'queued' | 'running' | 'done' | 'failed';
+  resultId?: string;
+  error?: string;
+  result?: ExposureJobResult;
+};
+
+export function ingestExposure(fd: FormData) {
+  return apiFetch<ExposureIngestResponse>(ApiRoutes.exposureIngest, {
+    method: 'POST',
+    body: fd,
+  });
+}
+
+export function analyzeExposure(batchId: string) {
+  return apiFetch<{ jobId: string }>(ApiRoutes.exposureAnalyze, {
+    method: 'POST',
+    body: JSON.stringify({ batchId }),
+  });
+}
+
+export function getJob(jobId: string) {
+  return apiFetch<JobPollResponse>(ApiRoutes.jobs(jobId));
+}
+
+export async function pollJob(
+  jobId: string,
+  opts?: { intervalMs?: number; timeoutMs?: number },
+): Promise<JobPollResponse> {
+  const intervalMs = opts?.intervalMs ?? 700;
+  const timeoutMs = opts?.timeoutMs ?? 90_000;
+  const start = Date.now();
+  for (;;) {
+    const job = await getJob(jobId);
+    if (job.status === 'done' || job.status === 'failed') return job;
+    if (Date.now() - start > timeoutMs) {
+      throw new ApiError(408, {
+        code: 'JOB_FAILED',
+        message: 'Analysis timed out — try Demo profile or fewer images',
+        details: null,
+      });
+    }
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+}
+
+export function patchExposureInference(
+  id: string,
+  body: { batchId: string; status: 'fixed' | 'dismissed' },
+) {
+  return apiFetch<{
+    id: string;
+    status: string;
+    batchId: string;
+    inferenceStatus: Record<string, string>;
+  }>(ApiRoutes.exposureInference(id), {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
