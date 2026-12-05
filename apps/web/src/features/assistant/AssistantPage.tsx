@@ -3,11 +3,11 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { WebRoutes } from '@biruh-enat/shared';
 import {
+  beginGmailOAuth,
   connectGmailDemo,
   disconnectGmail,
   getEvidenceBlob,
   getGmailOAuthStatus,
-  gmailOAuthStartUrl,
   listCustody,
   listEvidence,
   markEvidenceExported,
@@ -20,14 +20,23 @@ import {
   type GmailAlert,
   type GmailOAuthStatus,
 } from '../../lib/api';
+import { useAuth } from '../auth/hooks/useAuth';
 import { decryptToBytes, encryptFile } from '../../lib/vault-crypto';
 import { buildEvidencePdf } from '../../lib/vault-pdf';
 import { speakText, stopSpeaking } from '../../lib/tts';
+import {
+  ALERT_TYPE_LABEL,
+  buildDailyEmailBrief,
+  gmailBriefFingerprint,
+  markBriefShown,
+  wasBriefShownToday,
+} from './gmailBrief';
 import './assistant.css';
 
 const PASS_KEY = 'shevolution_vault_pass';
 const LIVE_KEY = 'shevolution_live_talk';
 const LANG_KEY = 'shevolution_lang';
+const GMAIL_CONSENT_KEY = 'shevolution_gmail_consent';
 
 /** Wait this long after she stops talking before sending (lets her finish). */
 const SPEECH_END_MS = 1600;
@@ -38,6 +47,8 @@ const SUGGESTIONS = [
   'Can you explain GBV support options?',
   'What does Ethiopian law say about online rights?',
 ];
+
+const EMAIL_UPDATE_SUGGESTION = "Today's email update";
 
 /** User wants the in-app court PDF — do not send these to chat LLM. */
 function isEvidencePdfIntent(text: string): boolean {
@@ -122,15 +133,6 @@ const LANG_LABEL: Record<string, string> = {
   ti: 'ትግርኛ',
 };
 
-const ALERT_TYPE_LABEL: Record<GmailAlert['type'], string> = {
-  new_signin: 'Unrecognized sign-in',
-  password_change: 'Password change',
-  recovery_change: 'Recovery info changed',
-  breach_notice: 'Breach notice',
-  '2fa_change': '2-Step Verification',
-  other: 'Security notice',
-};
-
 type ThreadItem =
   | {
       id: string;
@@ -174,6 +176,7 @@ function isImageFile(file: File) {
 }
 
 export function AssistantPage() {
+  const { isAuthenticated } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const threadRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -204,7 +207,9 @@ export function AssistantPage() {
   liveTalkRef.current = liveTalk;
   const [vaultCount, setVaultCount] = useState(0);
   const [passDraft, setPassDraft] = useState('');
-  const [gmailConsent, setGmailConsent] = useState(false);
+  const [gmailConsent, setGmailConsent] = useState(
+    () => localStorage.getItem(GMAIL_CONSENT_KEY) === '1',
+  );
   const [gmailStatus, setGmailStatus] = useState<GmailOAuthStatus | null>(null);
   const [gmailAlerts, setGmailAlerts] = useState<GmailAlert[]>([]);
   const [gmailBusy, setGmailBusy] = useState(false);
@@ -244,18 +249,106 @@ export function AssistantPage() {
     }
   }
 
-  async function loadGmailAlerts() {
+  function rememberGmailConsent(next: boolean) {
+    setGmailConsent(next);
+    try {
+      if (next) localStorage.setItem(GMAIL_CONSENT_KEY, '1');
+      else localStorage.removeItem(GMAIL_CONSENT_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function injectDailyBrief(
+    alerts: GmailAlert[],
+    meta: {
+      source?: string;
+      messageCount?: number;
+      demo?: boolean;
+      force?: boolean;
+    },
+  ): string | null {
+    const fingerprint = gmailBriefFingerprint(alerts);
+    if (!meta.force && wasBriefShownToday(fingerprint)) return null;
+
+    const text = buildDailyEmailBrief(alerts, {
+      source: meta.source,
+      messageCount: meta.messageCount,
+      demo: meta.demo,
+    });
+    markBriefShown(fingerprint);
+
+    const item: ThreadItem = {
+      id: `gmail-brief-${Date.now()}`,
+      kind: 'assistant',
+      text,
+      time: nowLabel(),
+    };
+    setItems((prev) => [...prev, item]);
+    setHistory((h) => [...h, { role: 'assistant', content: text }]);
+    return text;
+  }
+
+  async function loadGmailAlerts(opts?: { injectBrief?: boolean; forceBrief?: boolean }) {
+    const injectBrief = opts?.injectBrief ?? true;
+    const forceBrief = opts?.forceBrief ?? false;
     setGmailBusy(true);
     setGmailError('');
     try {
       const res = await postGmailSummary();
-      setGmailAlerts(res.alerts || []);
+      const alerts = res.alerts || [];
+      setGmailAlerts(alerts);
+      if (injectBrief) {
+        const brief = injectDailyBrief(alerts, {
+          source: res.source,
+          messageCount: res.messageCount,
+          demo:
+            gmailStatus?.mode === 'demo' ||
+            res.source === 'demo' ||
+            Boolean(gmailStatus?.demo && !gmailStatus?.configured),
+          force: forceBrief,
+        });
+        if (brief) void speak(brief);
+      }
+      return alerts;
     } catch (err) {
       setGmailAlerts([]);
-      setGmailError(err instanceof Error ? err.message : 'Could not load alerts');
+      const msg = err instanceof Error ? err.message : 'Could not load alerts';
+      setGmailError(msg);
+      if (injectBrief) {
+        setItems((prev) => [
+          ...prev,
+          {
+            id: `gmail-err-${Date.now()}`,
+            kind: 'assistant',
+            text: `I couldn't refresh your email security update right now. ${msg}`,
+            time: nowLabel(),
+          },
+        ]);
+      }
+      return [];
     } finally {
       setGmailBusy(false);
     }
+  }
+
+  /** Consent + connected: scan inbox and post today's brief into chat. */
+  async function onTodaysEmailUpdate() {
+    if (!gmailConsent) {
+      setGmailError(
+        'Please consent to read-only email access first, then connect.',
+      );
+      return;
+    }
+    if (!gmailStatus?.connected) {
+      setGmailError(
+        'Connect your inbox first (demo or Gmail) to get today’s email update.',
+      );
+      return;
+    }
+    setStatus('Preparing today’s email update…');
+    await loadGmailAlerts({ injectBrief: true, forceBrief: true });
+    setStatus('');
   }
 
   useEffect(() => {
@@ -269,8 +362,16 @@ export function AssistantPage() {
         setSearchParams({}, { replace: true });
         return;
       }
-      if (flag === '1' || s?.connected) {
-        if (s?.connected) await loadGmailAlerts();
+      // Auto-brief once when returning from OAuth or already connected + consent remembered
+      const consentOk =
+        localStorage.getItem(GMAIL_CONSENT_KEY) === '1' || gmailConsent;
+      if (flag === '1' || (s?.connected && consentOk)) {
+        if (s?.connected) {
+          await loadGmailAlerts({
+            injectBrief: true,
+            forceBrief: flag === '1',
+          });
+        }
         if (flag) setSearchParams({}, { replace: true });
       }
     })();
@@ -282,17 +383,32 @@ export function AssistantPage() {
       setGmailError('Please consent to read-only email access first.');
       return;
     }
+    rememberGmailConsent(true);
     setGmailError('');
     setGmailBusy(true);
     try {
       const s = gmailStatus ?? (await refreshGmailStatus());
       if (s?.configured) {
-        window.location.assign(gmailOAuthStartUrl());
+        if (!isAuthenticated) {
+          setGmailError(
+            'Sign in to Daily Notes first, then connect your real Gmail.',
+          );
+          setGmailBusy(false);
+          return;
+        }
+        const { url } = await beginGmailOAuth();
+        window.location.assign(url);
         return;
       }
       await connectGmailDemo();
-      await refreshGmailStatus();
-      await loadGmailAlerts();
+      const next = await refreshGmailStatus();
+      await loadGmailAlerts({
+        injectBrief: true,
+        forceBrief: true,
+      });
+      if (next?.mode === 'demo') {
+        setStatus('Demo inbox connected — daily update is in the chat.');
+      }
     } catch (err) {
       setGmailError(err instanceof Error ? err.message : 'Connect failed');
     } finally {
@@ -306,7 +422,7 @@ export function AssistantPage() {
     try {
       await disconnectGmail();
       setGmailAlerts([]);
-      setGmailConsent(false);
+      rememberGmailConsent(false);
       await refreshGmailStatus();
     } catch (err) {
       setGmailError(err instanceof Error ? err.message : 'Disconnect failed');
@@ -1318,6 +1434,18 @@ export function AssistantPage() {
             </div>
 
             <div className="assistant__chips">
+              <button
+                type="button"
+                onClick={() => void onTodaysEmailUpdate()}
+                disabled={busy || gmailBusy}
+                title={
+                  gmailConnected
+                    ? 'Scan connected inbox and post today’s security update'
+                    : 'Connect email first (consent + connect in the side panel)'
+                }
+              >
+                {EMAIL_UPDATE_SUGGESTION}
+              </button>
               {SUGGESTIONS.map((s) => (
                 <button
                   key={s}
@@ -1460,8 +1588,9 @@ export function AssistantPage() {
           </div>
           <h2 id="gmail-heading">Email Security Check</h2>
           <p>
-            We only read security headers and snippets (never full email bodies),
-            and only after you consent. Max 50 messages.
+            Daily update for suspicious sign-ins and account changes. We only
+            read security headers and snippets (never full bodies), and only
+            after you consent. Max 50 messages.
           </p>
 
           {!gmailConnected ? (
@@ -1470,10 +1599,10 @@ export function AssistantPage() {
                 <input
                   type="checkbox"
                   checked={gmailConsent}
-                  onChange={(e) => setGmailConsent(e.target.checked)}
+                  onChange={(e) => rememberGmailConsent(e.target.checked)}
                 />
                 <span>
-                  I consent to read-only access for security alerts
+                  I consent to read-only access for a daily email security update
                   {gmailStatus?.configured
                     ? ' via Google'
                     : ' (demo mode — no Google account required)'}
@@ -1485,25 +1614,60 @@ export function AssistantPage() {
                 className="btn btn--ghost"
                 style={{ width: '100%', justifyContent: 'center' }}
                 onClick={() => void onConnectGmail()}
-                disabled={gmailBusy || !gmailConsent}
+                disabled={
+                  gmailBusy ||
+                  !gmailConsent ||
+                  (Boolean(gmailStatus?.configured) && !isAuthenticated)
+                }
               >
                 {gmailBusy
                   ? 'Connecting…'
                   : gmailStatus?.configured
-                    ? 'Connect Gmail'
+                    ? isAuthenticated
+                      ? 'Connect real Gmail'
+                      : 'Sign in to connect Gmail'
                     : 'Connect demo inbox'}
               </button>
+              {gmailStatus?.configured && !isAuthenticated ? (
+                <p className="gmail-muted">
+                  <Link to={WebRoutes.login}>Sign in</Link> to connect your real
+                  Gmail (read-only security headers). Demo inbox works without
+                  Google credentials.
+                </p>
+              ) : (
+                <p className="gmail-muted">
+                  After you connect, your daily update appears in the chat. You
+                  can also tap “Today&apos;s email update” above.
+                  {!gmailStatus?.configured
+                    ? ' Add Google OAuth env on the API for live Gmail.'
+                    : null}
+                </p>
+              )}
             </>
           ) : (
-            <div className="btn-row" style={{ width: '100%' }}>
+            <div
+              className="btn-row"
+              style={{ width: '100%', flexWrap: 'wrap', gap: 8 }}
+            >
+              <button
+                type="button"
+                className="btn btn--primary"
+                style={{ flex: '1 1 100%', justifyContent: 'center' }}
+                onClick={() => void onTodaysEmailUpdate()}
+                disabled={gmailBusy}
+              >
+                {gmailBusy ? 'Scanning…' : "Today's email update"}
+              </button>
               <button
                 type="button"
                 className="btn btn--soft"
                 style={{ flex: 1, justifyContent: 'center' }}
-                onClick={() => void loadGmailAlerts()}
+                onClick={() =>
+                  void loadGmailAlerts({ injectBrief: false })
+                }
                 disabled={gmailBusy}
               >
-                {gmailBusy ? 'Scanning…' : 'Refresh alerts'}
+                Refresh list
               </button>
               <button
                 type="button"
@@ -1528,17 +1692,17 @@ export function AssistantPage() {
               <>
                 <div className="assistant__aside-top">
                   <span className="badge badge--muted">Preview</span>
-                  <span className="badge">Connect to scan</span>
+                  <span className="badge">Connect for daily update</span>
                 </div>
                 <div className="alert-sample__row">
                   <div>
                     <strong>Security alerts appear here</strong>
-                    <span>Headers + snippets only</span>
+                    <span>Headers + snippets only · consent required</span>
                   </div>
                 </div>
               </>
             ) : gmailBusy && !gmailAlerts.length ? (
-              <p className="gmail-muted">Loading alerts…</p>
+              <p className="gmail-muted">Loading today’s update…</p>
             ) : gmailAlerts.length ? (
               <>
                 <div className="assistant__aside-top">
@@ -1575,7 +1739,10 @@ export function AssistantPage() {
                 ))}
               </>
             ) : (
-              <p className="gmail-muted">No security alerts found.</p>
+              <p className="gmail-muted">
+                No security alerts in this scan. Tap “Today&apos;s email update”
+                anytime to refresh.
+              </p>
             )}
           </div>
         </aside>

@@ -57,9 +57,19 @@ export const config = {
   },
 } as const;
 
+function isRealGoogleCredential(value: string): boolean {
+  const v = value.trim();
+  if (!v) return false;
+  if (/^PASTE/i.test(v)) return false;
+  if (/^YOUR[_-]/i.test(v)) return false;
+  if (v.includes("example") || v.includes("changeme")) return false;
+  return true;
+}
+
 export function googleOAuthConfigured(): boolean {
-  return Boolean(
-    config.googleOAuth.clientId && config.googleOAuth.clientSecret,
+  return (
+    isRealGoogleCredential(config.googleOAuth.clientId) &&
+    isRealGoogleCredential(config.googleOAuth.clientSecret)
   );
 }
 

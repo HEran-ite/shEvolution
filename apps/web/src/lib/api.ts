@@ -1,5 +1,11 @@
-import { ApiRoutes, type ApiErrorBody } from '@biruh-enat/shared';
+import {
+  ApiRoutes,
+  type ApiErrorBody,
+  type GmailAlert,
+} from '@biruh-enat/shared';
 import { supabase, supabaseConfigured } from './supabase';
+
+export type { GmailAlert };
 
 /**
  * Local: Vite proxies `/api` → Express.
@@ -250,20 +256,8 @@ export type GmailOAuthStatus = {
   mode: 'demo' | 'oauth' | null;
   email?: string | null;
   connectedAt?: string | null;
-};
-
-export type GmailAlert = {
-  type:
-    | 'new_signin'
-    | 'password_change'
-    | 'recovery_change'
-    | 'breach_notice'
-    | '2fa_change'
-    | 'other';
-  date: string;
-  sender: string;
-  evidence_snippet?: string;
-  action: string;
+  /** True when Google OAuth is wired but she is not signed in to Daily Notes. */
+  requiresSignIn?: boolean;
 };
 
 export function getGmailOAuthStatus() {
@@ -288,13 +282,22 @@ export function postGmailSummary() {
     alerts: GmailAlert[];
     source?: string;
     messageCount?: number;
+    email?: string | null;
   }>(ApiRoutes.gmailSummary, {
     method: 'POST',
     body: '{}',
   });
 }
 
-/** Full browser navigation URL for Google OAuth start (not XHR). */
+/** Start real Google OAuth (requires signed-in Supabase session). */
+export function beginGmailOAuth() {
+  return apiFetch<{ url: string; redirectUri: string }>(
+    ApiRoutes.oauthGoogleBegin,
+    { method: 'POST', body: '{}' },
+  );
+}
+
+/** Full browser navigation URL for legacy OAuth start (not XHR). */
 export function gmailOAuthStartUrl() {
   const base = import.meta.env.VITE_API_BASE ?? '/api';
   return `${base}${ApiRoutes.oauthGoogleStart}`;
